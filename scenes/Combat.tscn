@@ -1,0 +1,6 @@
+[gd_scene load_steps=1 format=3 uid="uid://combat-scene"]
+
+[ext_resource type="Script" path="res://scripts/game/Combat.gd" uid="uid://combat-script"]
+
+[node name="Combat" type="Node"]
+script = ExtResource("uid://combat-script")

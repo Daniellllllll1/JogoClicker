@@ -1,0 +1,18 @@
+# Cache e dados gerados pelo Godot
+.godot/
+/android/
+
+# Engine e export templates (binários grandes, baixados separadamente)
+tools/godot/
+
+# Sistema operacional
+Thumbs.db
+.DS_Store
+
+# Builds / exportação
+/build/
+/export/
+*.exe
+*.apk
+*.pck
+*.zip

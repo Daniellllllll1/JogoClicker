@@ -1,0 +1,34 @@
+; Project settings for Jogo Cliker (Godot 4.8)
+; MVP — RPG clicker incremental para Steam/PC (Android depois)
+
+config/name = "Jogo Cliker"
+config/version_major = 1
+config/version_minor = 0
+config/version_patch = 0
+
+application/config/icon = "res://"
+application/run/main_scene = "res://scenes/Main.tscn"
+
+rendering/quality/defaults/use_filter_pixel_art_mipmaps = false
+rendering/quality/defaults/texture_default_flags = 7
+rendering/quality/drivers/opengl/point_size = 1.0
+
+audio/driver/default_bus_layout = "res://default_bus_layout.tres"
+
+input/mouse_emulate_touch = false
+input/touch_emulate_mouse = false
+
+window/videos/mode = 0
+window/videos/width = 1280
+window/videos/height = 720
+window/videos/borderless = false
+window/videos/resizable = true
+window/videos/fullscreen = false
+window/videos/maximized = false
+window/videos/high_dpi = false
+window/videos/vsync/via_compositor = false
+
+debug/settings/stdout_verbose = true
+debug/settings/stdout_stderr_redirect = true
+
+autoload/SaveSystem = "res://scripts/autoload/SaveSystem.gd"
