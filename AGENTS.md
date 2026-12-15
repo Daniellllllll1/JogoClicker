@@ -200,3 +200,23 @@ Como este é um template, os comandos exatos dependem de cada projeto. Quando cl
 
 1. Leia o `README*`, `CONTRIBUTING*` e manifestos (`package.json`, `pubspec.yaml`, `requirements.txt`, etc.).
 2. Identifique os comandos de instal
+
+---
+
+## 11. Design do jogo — fonte da verdade
+
+O design completo deste jogo (**RPG Clicker Incremental "Grimório Vivo"**, com inimigo adaptativo que lê o estilo de jogo do jogador) está em:
+
+### `docs/plans/2026-12-14-brief-design-jogo-clicker.md`
+
+- **Leia o brief ANTES de implementar, planejar ou propor qualquer coisa.** Ele define: conceito, gameplay loop (3 camadas + camada tática), mecânicas, sistema do inimigo adaptativo, direção de arte (*Grimório Vivo & Aço Sombrio*), inventário de assets, implementação técnica, roteiro de produção, MVP enxuto e critérios de aceite (AC-001…AC-016).
+- O brief **substitui** qualquer decisão anterior que conflite — inclusive a paleta do GDD antigo.
+- Documentos complementares: `docs/plans/2026-12-14-gdd-mvp-jogo-cliker.md` (GDD), `docs/plans/2026-12-14-rpg-cliker-mvp.md` (plano de implementação), `docs/plans/2026-12-14-rpg-cliker-mvp-plano-de-testes.md` (plano de testes), `docs/security/auditoria-seguranca.md` (auditoria).
+- Ao concluir uma etapa, **marque o AC correspondente** e registre a evidência da verificação (comando + saída) no doc da fase.
+
+### Ambiente local
+
+- **Godot 4.8** (não está no PATH): `tools/godot/Godot_v4.8-stable_win64.exe`
+- Rodar o projeto: `tools/godot/Godot_v4.8-stable_win64.exe --path . --headless`
+- Export templates extraídos em `tools/godot/templates/templates/` (para exportar, copie para `~/.local/share/godot/export_templates/4.8.stable/`)
+- Binários pesados **não** entram no Git (ver `.gitignore`); o remote é `https://github.com/Daniellllllll1/JogoClicker.git`.
