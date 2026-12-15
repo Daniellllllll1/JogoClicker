@@ -1,34 +1,59 @@
-; Project settings for Jogo Cliker (Godot 4.8)
-; MVP — RPG clicker incremental para Steam/PC (Android depois)
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
-config/name = "Jogo Cliker"
-config/version_major = 1
-config/version_minor = 0
-config/version_patch = 0
+config_version=5
 
-application/config/icon = "res://"
-application/run/main_scene = "res://scenes/Main.tscn"
+[application]
 
-rendering/quality/defaults/use_filter_pixel_art_mipmaps = false
-rendering/quality/defaults/texture_default_flags = 7
-rendering/quality/drivers/opengl/point_size = 1.0
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.8")
+config/icon="res://"
 
-audio/driver/default_bus_layout = "res://default_bus_layout.tres"
+[audio]
 
-input/mouse_emulate_touch = false
-input/touch_emulate_mouse = false
+driver/default_bus_layout="res://default_bus_layout.tres"
 
-window/videos/mode = 0
-window/videos/width = 1280
-window/videos/height = 720
-window/videos/borderless = false
-window/videos/resizable = true
-window/videos/fullscreen = false
-window/videos/maximized = false
-window/videos/high_dpi = false
-window/videos/vsync/via_compositor = false
+[autoload]
 
-debug/settings/stdout_verbose = true
-debug/settings/stdout_stderr_redirect = true
+SaveSystem="res://scripts/autoload/SaveSystem.gd"
+EconomyManager="res://scripts/autoload/EconomyManager.gd"
 
-autoload/SaveSystem = "res://scripts/autoload/SaveSystem.gd"
+[config]
+
+name="Jogo Cliker"
+version_major=1
+version_minor=0
+version_patch=0
+
+[debug]
+
+settings/stdout_verbose=true
+settings/stdout_stderr_redirect=true
+
+[input]
+
+mouse_emulate_touch=false
+touch_emulate_mouse=false
+
+[rendering]
+
+quality/defaults/use_filter_pixel_art_mipmaps=false
+quality/defaults/texture_default_flags=7
+quality/drivers/opengl/point_size=1.0
+
+[window]
+
+videos/mode=0
+videos/width=1280
+videos/height=720
+videos/borderless=false
+videos/resizable=true
+videos/fullscreen=false
+videos/maximized=false
+videos/high_dpi=false
+videos/vsync/via_compositor=false

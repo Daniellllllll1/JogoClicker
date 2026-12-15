@@ -12,17 +12,29 @@ var recompensa_base: int = 5
 # Número sequencial do inimigo (aumenta a cada derrota)
 var inimigo_numero: int = 1
 
+# Sinal emitido quando o inimigo é derrotado, passando a recompensa em ouro.
+# Substitui o polling de inimigo_derrotado() feito anteriormente pelo Main.
+signal inimigo_derrotado(recompensa: int)
+
 func _ready() -> void:
 	reiniciar_inimigo()
 
 # Aplica dano ao inimigo. O dano não pode reduzir a vida abaixo de zero.
+# Quando a vida chega a 0, emite o sinal inimigo_derrotado com a recompensa
+# calculada, para que o Main reaja sem fazer polling.
 func aplicar_dano(dano: int) -> void:
 	vida_atual -= dano
 	if vida_atual < 0:
 		vida_atual = 0
 
-# Retorna true se o inimigo foi derrotado (vida zerada)
-func inimigo_derrotado() -> bool:
+	if vida_atual == 0:
+		var recompensa = obter_recompensa()
+		inimigo_derrotado.emit(recompensa)
+
+# Retorna true se o inimigo foi derrotado (vida zerada).
+# Renomeado de inimigo_derrotado() para evitar colisão de nome com o sinal
+# de mesmo nome (sinal e função não podem compartilhar identificador no GDScript).
+func esta_derrotado() -> bool:
 	return vida_atual <= 0
 
 # Retorna a recompensa em ouro pelo inimigo atual.

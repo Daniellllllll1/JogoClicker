@@ -24,6 +24,14 @@ text = "Nível: 1"
 [node name="LabelOuroPS" type="Label" parent="VBoxContainer"]
 text = "Ouro por segundo: 1.0"
 
+[node name="LabelEvento" type="Label" parent="."]
+anchors_preset = 7
+offset_left = 430
+offset_top = 20
+text = ""
+modulate = Color(0.612, 0.365, 0.894)  # #9B5DE5 roxo
+visible = false
+
 [node name="BotaoAtaque" type="Button" parent="."]
 anchors_preset = 12
 size = Vector2(220, 80)
