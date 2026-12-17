@@ -29,6 +29,12 @@ EconomyManager="*res://scripts/autoload/EconomyManager.gd"
 ; aplicada no multiplicador de dano do EconomyManager e a autoload precisa
 ; existir quando o AdaptationManager pedir essa modificacao.
 AdaptationManager="*res://scripts/game/AdaptationManager.gd"
+; Missões com streak e conquistas permanentes. Ambos são autoloads SEM
+; class_name (o identificador global colidiria com o singleton) e ficam
+; DEPOIS do EconomyManager porque o pagamento das recompensas é feito
+; por ele, a partir dos sinais que os dois gerenciadores emitem.
+MissionManager="*res://scripts/autoload/MissionManager.gd"
+AchievementManager="*res://scripts/autoload/AchievementManager.gd"
 
 [debug]
 
