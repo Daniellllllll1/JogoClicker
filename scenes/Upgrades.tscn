@@ -1,43 +1,55 @@
-[gd_scene load_steps=7 format=3 uid="uid://upgrades-scene"]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/ui/Upgrades.gd" uid="uid://upgrades-script"]
+[ext_resource type="Script" uid="uid://dtk55oh4pokd8" path="res://scripts/ui/Upgrades.gd" id="1_upgrades"]
 
 [node name="Upgrades" type="Control"]
 anchors_preset = 15
-script = ExtResource("uid://upgrades-script")
+script = ExtResource("1_upgrades")
 
 [node name="PanelPrincipal" type="PanelContainer" parent="."]
 anchors_preset = 7
-size = Vector2(420, 320)
+size = Vector2(420, 460)
 offset_left = 430
-offset_top = 200
+offset_top = 140
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelPrincipal"]
 anchors_preset = 15
 
-[node name="LabelTitulo" type="Label" parent="VBoxContainer"]
+[node name="LabelTitulo" type="Label" parent="PanelPrincipal/VBoxContainer"]
 text = "UPGRADES"
 
-[node name="CardOps" type="PanelContainer" parent="VBoxContainer"]
+[node name="CardOps" type="PanelContainer" parent="PanelPrincipal/VBoxContainer"]
 size = Vector2(200, 140)
 
-[node name="LabelNivelOuroPS" type="Label" parent="CardOps"]
+[node name="LabelNivelOuroPS" type="Label" parent="PanelPrincipal/VBoxContainer/CardOps"]
 text = "Nível: 0"
 
-[node name="LabelCustoOuroPS" type="Label" parent="CardOps"]
+[node name="LabelCustoOuroPS" type="Label" parent="PanelPrincipal/VBoxContainer/CardOps"]
 text = "Custo: 10 ouro"
 
-[node name="BotaoComprarOuroPS" type="Button" parent="CardOps"]
+[node name="BotaoComprarOuroPS" type="Button" parent="PanelPrincipal/VBoxContainer/CardOps"]
 text = "Comprar"
 
-[node name="CardDano" type="PanelContainer" parent="VBoxContainer"]
+[node name="CardDano" type="PanelContainer" parent="PanelPrincipal/VBoxContainer"]
 size = Vector2(200, 140)
 
-[node name="LabelNivelDanoClique" type="Label" parent="CardDano"]
+[node name="LabelNivelDanoClique" type="Label" parent="PanelPrincipal/VBoxContainer/CardDano"]
 text = "Nível: 0"
 
-[node name="LabelCustoDanoClique" type="Label" parent="CardDano"]
+[node name="LabelCustoDanoClique" type="Label" parent="PanelPrincipal/VBoxContainer/CardDano"]
 text = "Custo: 15 ouro"
 
-[node name="BotaoComprarDanoClique" type="Button" parent="CardDano"]
+[node name="BotaoComprarDanoClique" type="Button" parent="PanelPrincipal/VBoxContainer/CardDano"]
+text = "Comprar"
+
+[node name="CardAuto" type="PanelContainer" parent="PanelPrincipal/VBoxContainer"]
+size = Vector2(200, 140)
+
+[node name="LabelNivelAuto" type="Label" parent="PanelPrincipal/VBoxContainer/CardAuto"]
+text = "Nível: 0"
+
+[node name="LabelCustoAuto" type="Label" parent="PanelPrincipal/VBoxContainer/CardAuto"]
+text = "Custo: 40 ouro"
+
+[node name="BotaoComprarAuto" type="Button" parent="PanelPrincipal/VBoxContainer/CardAuto"]
 text = "Comprar"

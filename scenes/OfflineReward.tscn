@@ -1,6 +1,6 @@
-[gd_scene load_steps=1 format=3 uid="uid://offlinereward-scene"]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/game/OfflineReward.gd" uid="uid://offlinereward-script"]
+[ext_resource type="Script" uid="uid://ciod7qotu5gq5" path="res://scripts/game/OfflineReward.gd" id="1_offlinereward"]
 
 [node name="OfflineReward" type="Node"]
-script = ExtResource("uid://offlinereward-script")
+script = ExtResource("1_offlinereward")

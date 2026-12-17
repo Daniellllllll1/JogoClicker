@@ -1,26 +1,21 @@
-[gd_scene load_steps=6 format=3 uid="uid://main-scene"]
+[gd_scene load_steps=7 format=3]
 
-[ext_resource type="Script" path="res://scripts/Main.gd" uid="uid://main-script"]
-[ext_resource type="Script" path="res://scripts/ui/HUD.gd" uid="uid://hud-script"]
-[ext_resource type="Script" path="res://scripts/game/Combat.gd" uid="uid://combat-script"]
-[ext_resource type="Script" path="res://scripts/game/OfflineReward.gd" uid="uid://offlinereward-script"]
-[ext_resource type="Script" path="res://scripts/game/EventManager.gd" uid="uid://eventmanager-script"]
-[ext_resource type="Script" path="res://scripts/ui/Upgrades.gd" uid="uid://upgrades-script"]
+[ext_resource type="Script" uid="uid://cp47ckdo4dlib" path="res://scripts/Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/HUD.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/Combat.tscn" id="3_combat"]
+[ext_resource type="PackedScene" path="res://scenes/OfflineReward.tscn" id="4_offline"]
+[ext_resource type="PackedScene" path="res://scenes/EventManager.tscn" id="5_event"]
+[ext_resource type="PackedScene" path="res://scenes/Upgrades.tscn" id="6_upgrades"]
 
 [node name="Main" type="Node2D"]
-script = ExtResource("uid://main-script")
+script = ExtResource("1_main")
 
-[node name="HUD" type="Control" parent="."]
-script = ExtResource("uid://hud-script")
+[node name="HUD" parent="." instance=ExtResource("2_hud")]
 
-[node name="Combat" type="Node" parent="."]
-script = ExtResource("uid://combat-script")
+[node name="Combat" parent="." instance=ExtResource("3_combat")]
 
-[node name="OfflineReward" type="Node" parent="."]
-script = ExtResource("uid://offlinereward-script")
+[node name="OfflineReward" parent="." instance=ExtResource("4_offline")]
 
-[node name="EventManager" type="Node" parent="."]
-script = ExtResource("uid://eventmanager-script")
+[node name="EventManager" parent="." instance=ExtResource("5_event")]
 
-[node name="Upgrades" type="Control" parent="."]
-script = ExtResource("uid://upgrades-script")
+[node name="Upgrades" parent="." instance=ExtResource("6_upgrades")]

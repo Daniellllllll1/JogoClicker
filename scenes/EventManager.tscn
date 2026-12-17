@@ -1,6 +1,6 @@
-[gd_scene load_steps=1 format=3 uid="uid://eventmanager-scene"]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/game/EventManager.gd" uid="uid://eventmanager-script"]
+[ext_resource type="Script" uid="uid://bccggl1v6y2xr" path="res://scripts/game/EventManager.gd" id="1_eventmanager"]
 
 [node name="EventManager" type="Node"]
-script = ExtResource("uid://eventmanager-script")
+script = ExtResource("1_eventmanager")

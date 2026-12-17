@@ -1,5 +1,7 @@
 extends Node
 
+class_name EventManager
+
 # Este script não exige nós específicos na cena.
 # Gerencia um evento recorrente de tempo limitado que concede bônus temporário.
 

@@ -10,35 +10,35 @@ config_version=5
 
 [application]
 
+config/name="Grimório Vivo"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8")
-config/icon="res://"
-
-[audio]
-
-driver/default_bus_layout="res://default_bus_layout.tres"
+config/version_major=1
+config/version_minor=0
+config/version_patch=0
 
 [autoload]
 
-SaveSystem="res://scripts/autoload/SaveSystem.gd"
-EconomyManager="res://scripts/autoload/EconomyManager.gd"
-
-[config]
-
-name="Jogo Cliker"
-version_major=1
-version_minor=0
-version_patch=0
+; O prefixo "*" marca o autoload como singleton global: sem ele o nó entra na
+; árvore mas o identificador (SaveSystem/EconomyManager) não é registrado no
+; escopo dos scripts e o GDScript falha com "Identifier not declared".
+SaveSystem="*res://scripts/autoload/SaveSystem.gd"
+EconomyManager="*res://scripts/autoload/EconomyManager.gd"
+; O AdaptationManager e o unico dono do estado adaptativo (leituras, olho,
+; telegrafo e punicao). Fica DEPOIS do EconomyManager porque a punicao e
+; aplicada no multiplicador de dano do EconomyManager e a autoload precisa
+; existir quando o AdaptationManager pedir essa modificacao.
+AdaptationManager="*res://scripts/game/AdaptationManager.gd"
 
 [debug]
 
 settings/stdout_verbose=true
 settings/stdout_stderr_redirect=true
 
-[input]
+[input_devices]
 
-mouse_emulate_touch=false
-touch_emulate_mouse=false
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
 
 [rendering]
 

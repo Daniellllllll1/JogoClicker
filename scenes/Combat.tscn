@@ -1,6 +1,23 @@
-[gd_scene load_steps=1 format=3 uid="uid://combat-scene"]
+[gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://scripts/game/Combat.gd" uid="uid://combat-script"]
+[ext_resource type="Script" uid="uid://cus3o5od6ydv8" path="res://scripts/game/Combat.gd" id="1_combat"]
+[ext_resource type="Texture2D" uid="uid://cjo0ct03kokto" path="res://assets/inimigos/blob.png" id="2_blob"]
+[ext_resource type="Texture2D" uid="uid://dq3chcelx7sol" path="res://assets/ui/selo_imunidade.png" id="3_selo"]
 
-[node name="Combat" type="Node"]
-script = ExtResource("uid://combat-script")
+[node name="Combat" type="Node2D"]
+script = ExtResource("1_combat")
+
+[node name="SpriteInimigo" type="Sprite2D" parent="."]
+position = Vector2(760, 330)
+texture = ExtResource("2_blob")
+
+[node name="SeloImunidade" type="TextureRect" parent="SpriteInimigo"]
+visible = false
+offset_left = -64.0
+offset_top = -64.0
+offset_right = 64.0
+offset_bottom = 64.0
+modulate = Color(0.560784, 0.639216, 0.690196, 1)
+texture = ExtResource("3_selo")
+expand_mode = 1
+stretch_mode = 5

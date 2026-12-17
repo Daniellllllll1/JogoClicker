@@ -1,39 +1,247 @@
-[gd_scene load_steps=4 format=3 uid="uid://hud-scene"]
+[gd_scene load_steps=10 format=3]
 
-[ext_resource type="Script" path="res://scripts/ui/HUD.gd" uid="uid://hud-script"]
+[ext_resource type="Script" uid="uid://cnojf5encpl3s" path="res://scripts/ui/HUD.gd" id="1_hud"]
+[ext_resource type="Texture2D" uid="uid://b02lhyydyrvly" path="res://assets/ui/olho_adaptacao.png" id="2_olho"]
+[ext_resource type="Texture2D" uid="uid://cy5hq4btngitw" path="res://assets/ui/icone_dps.png" id="3_icone_dps"]
+[ext_resource type="Texture2D" uid="uid://7515u3dwyejf" path="res://assets/ui/icone_cura.png" id="4_icone_cura"]
+[ext_resource type="Texture2D" uid="uid://bm6cqu1tdyl1l" path="res://assets/ui/icone_veneno.png" id="5_icone_veneno"]
+[ext_resource type="Texture2D" uid="uid://75pshovu2cs4" path="res://assets/ui/anel_saturacao_vazio.png" id="6_anel_vazio"]
+[ext_resource type="Texture2D" uid="uid://dq3chcelx7sol" path="res://assets/ui/selo_imunidade.png" id="7_selo"]
+[ext_resource type="Texture2D" uid="uid://emy3yvuy5sae" path="res://assets/ui/linha_mira.png" id="8_linha_mira"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_painel_adaptacao"]
+bg_color = Color(0.070588, 0.078431, 0.090196, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.164706, 0.180392, 0.207843, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barra_olho"]
+bg_color = Color(0.85098, 0.219608, 0.227451, 1)
 
 [node name="HUD" type="Control"]
 anchors_preset = 15
-script = ExtResource("uid://hud-script")
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_hud")
 
 [node name="InfoPanel" type="PanelContainer" parent="."]
-anchors_preset = 1
-size = Vector2(260, 140)
-offset_left = 20
-offset_top = 20
+anchors_preset = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 280.0
+offset_bottom = 160.0
 
 [node name="VBoxContainer" type="VBoxContainer" parent="InfoPanel"]
 anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="LabelOuro" type="Label" parent="VBoxContainer"]
+[node name="LabelOuro" type="Label" parent="InfoPanel/VBoxContainer"]
 text = "Ouro: 0"
 
-[node name="LabelNivel" type="Label" parent="VBoxContainer"]
+[node name="LabelNivel" type="Label" parent="InfoPanel/VBoxContainer"]
 text = "Nível: 1"
 
-[node name="LabelOuroPS" type="Label" parent="VBoxContainer"]
+[node name="LabelOuroPS" type="Label" parent="InfoPanel/VBoxContainer"]
 text = "Ouro por segundo: 1.0"
 
 [node name="LabelEvento" type="Label" parent="."]
-anchors_preset = 7
-offset_left = 430
-offset_top = 20
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 52.0
+grow_horizontal = 0
+modulate = Color(0.901961, 0.541176, 0.180392, 1)
 text = ""
-modulate = Color(0.612, 0.365, 0.894)  # #9B5DE5 roxo
+horizontal_alignment = 2
 visible = false
 
 [node name="BotaoAtaque" type="Button" parent="."]
 anchors_preset = 12
-size = Vector2(220, 80)
-offset_bottom = 40
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -110.0
+offset_top = -100.0
+offset_right = 110.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
 text = "ATACAR"
+
+[node name="PainelAdaptacao" type="PanelContainer" parent="."]
+anchors_preset = 0
+offset_left = 20.0
+offset_top = 175.0
+offset_right = 280.0
+offset_bottom = 445.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_painel_adaptacao")
+
+[node name="OlhoAdaptacao" type="TextureRect" parent="PainelAdaptacao"]
+top_level = true
+offset_left = 50.0
+offset_top = 10.0
+offset_right = 210.0
+offset_bottom = 170.0
+modulate = Color(0.431373, 0.454902, 0.47451, 1)
+texture = ExtResource("2_olho")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BarraOlho" type="ProgressBar" parent="PainelAdaptacao"]
+top_level = true
+offset_left = 30.0
+offset_top = 172.0
+offset_right = 230.0
+offset_bottom = 188.0
+theme_override_styles/fill = SubResource("StyleBoxFlat_barra_olho")
+max_value = 100.0
+value = 0.0
+show_percentage = false
+
+[node name="Icones" type="HBoxContainer" parent="PainelAdaptacao"]
+top_level = true
+offset_left = 26.0
+offset_top = 196.0
+offset_right = 234.0
+offset_bottom = 260.0
+theme_override_constants/separation = 8
+
+[node name="IconeDps" type="TextureRect" parent="PainelAdaptacao/Icones"]
+custom_minimum_size = Vector2(64, 64)
+texture = ExtResource("3_icone_dps")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AnelDps" type="TextureRect" parent="PainelAdaptacao/Icones/IconeDps"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+modulate = Color(0.431373, 0.454902, 0.47451, 1)
+texture = ExtResource("6_anel_vazio")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IconeCura" type="TextureRect" parent="PainelAdaptacao/Icones"]
+custom_minimum_size = Vector2(64, 64)
+texture = ExtResource("4_icone_cura")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AnelCura" type="TextureRect" parent="PainelAdaptacao/Icones/IconeCura"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+modulate = Color(0.431373, 0.454902, 0.47451, 1)
+texture = ExtResource("6_anel_vazio")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IconeVeneno" type="TextureRect" parent="PainelAdaptacao/Icones"]
+custom_minimum_size = Vector2(64, 64)
+texture = ExtResource("5_icone_veneno")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AnelVeneno" type="TextureRect" parent="PainelAdaptacao/Icones/IconeVeneno"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+modulate = Color(0.431373, 0.454902, 0.47451, 1)
+texture = ExtResource("6_anel_vazio")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SeloImunidade" type="TextureRect" parent="PainelAdaptacao"]
+top_level = true
+offset_left = 192.0
+offset_top = 6.0
+offset_right = 244.0
+offset_bottom = 58.0
+modulate = Color(0.560784, 0.639216, 0.690196, 1)
+texture = ExtResource("7_selo")
+expand_mode = 1
+stretch_mode = 5
+visible = false
+
+[node name="LabelTelegrafo" type="Label" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -330.0
+offset_top = 86.0
+offset_right = 330.0
+offset_bottom = 124.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 26
+modulate = Color(0.85098, 0.219608, 0.227451, 1)
+text = ""
+horizontal_alignment = 1
+visible = false
+
+[node name="LabelMiniBoss" type="Label" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -330.0
+offset_top = 128.0
+offset_right = 330.0
+offset_bottom = 160.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 20
+text = ""
+horizontal_alignment = 1
+visible = false
+
+[node name="LinhaMira" type="TextureRect" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -256.0
+offset_top = 62.0
+offset_right = 256.0
+offset_bottom = 78.0
+grow_horizontal = 2
+texture = ExtResource("8_linha_mira")
+expand_mode = 1
+stretch_mode = 5
+visible = false
+
+[node name="LabelAvisoSave" type="Label" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -70.0
+offset_right = 440.0
+offset_bottom = -40.0
+grow_vertical = 0
+modulate = Color(0.901961, 0.541176, 0.180392, 1)
+text = ""
+visible = false
+
+[node name="AudioStreamPlayerTelegrafo" type="AudioStreamPlayer" parent="."]
+
+[node name="AudioStreamPlayerMiniBoss" type="AudioStreamPlayer" parent="."]
+
+[node name="TimerAvisoSave" type="Timer" parent="."]
+wait_time = 3.0
+one_shot = true

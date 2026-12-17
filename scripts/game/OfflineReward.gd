@@ -1,5 +1,7 @@
 extends Node
 
+class_name OfflineReward
+
 # Este script não exige nós específicos na cena.
 # Calcula a recompensa obtida enquanto o jogo esteve fechado.
 

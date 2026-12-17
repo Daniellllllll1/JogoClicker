@@ -1,23 +1,89 @@
 extends Control
 
-# Nós esperados na cena da HUD:
-# - LabelOuro              (Label)  -> exibe a quantidade de ouro
-# - LabelNivel             (Label)  -> exibe o nível atual
-# - LabelOuroPS            (Label)  -> exibe o ouro por segundo
-# - LabelEvento            (Label)  -> exibe aviso quando evento de bônus está ativo
-# - BotaoAtaque            (Button) -> botão para atacar o inimigo
+class_name HUD
 
-@onready var label_ouro: Label = $LabelOuro
-@onready var label_nivel: Label = $LabelNivel
-@onready var label_ouro_por_segundo: Label = $LabelOuroPS
+# ==============================================================================
+# HUD — painel de informação, painel de adaptação e telegrafo do chefe
+# ==============================================================================
+#
+# A HUD é APRESENTACIONAL: ela não guarda cópia do estado do sistema
+# adaptativo. Lê os valores pelos sinais e getters do `AdaptationManager`
+# (brief §4.2, plano adaptativo Step 7) e aplica cada valor assim que chega.
+#
+# Nós esperados na cena da HUD (HUD.tscn):
+# - InfoPanel/VBoxContainer/LabelOuro          (Label)  -> quantidade de ouro
+# - InfoPanel/VBoxContainer/LabelNivel         (Label)  -> nível atual
+# - InfoPanel/VBoxContainer/LabelOuroPS        (Label)  -> ouro por segundo
+# - LabelEvento                                (Label)  -> evento de bônus ativo
+# - BotaoAtaque                                (Button) -> botão de ataque
+# - PainelAdaptacao/OlhoAdaptacao             (TextureRect) -> olho do chefe
+# - PainelAdaptacao/BarraOlho                 (ProgressBar) -> 0-100% de leitura
+# - PainelAdaptacao/Icones/IconeDps/AnelDps   (TextureRect) -> anel do eixo dps
+# - PainelAdaptacao/Icones/IconeCura/AnelCura (TextureRect) -> anel do eixo cura
+# - PainelAdaptacao/Icones/IconeVeneno/AnelVeneno (TextureRect) -> anel do eixo veneno
+# - PainelAdaptacao/SeloImunidade             (TextureRect) -> selo de imunidade
+# - LabelTelegrafo                             (Label)  -> aviso do telegrafo
+# - LabelMiniBoss                              (Label)  -> contra-medida em acao
+# - LinhaMira                                  (TextureRect) -> mira do alvo lido
+# - LabelAvisoSave                             (Label)  -> aviso de save degradado
+# - AudioStreamPlayerTelegrafo                 (AudioStreamPlayer)
+# - AudioStreamPlayerMiniBoss                  (AudioStreamPlayer)
+# - TimerAvisoSave                             (Timer)
+
+@onready var label_ouro: Label = $InfoPanel/VBoxContainer/LabelOuro
+@onready var label_nivel: Label = $InfoPanel/VBoxContainer/LabelNivel
+@onready var label_ouro_por_segundo: Label = $InfoPanel/VBoxContainer/LabelOuroPS
 @onready var label_evento: Label = $LabelEvento
 @onready var botao_ataque: Button = $BotaoAtaque
+@onready var olho_adaptacao: TextureRect = $PainelAdaptacao/OlhoAdaptacao
+@onready var barra_olho: ProgressBar = $PainelAdaptacao/BarraOlho
+@onready var icone_dps: TextureRect = $PainelAdaptacao/Icones/IconeDps
+@onready var icone_cura: TextureRect = $PainelAdaptacao/Icones/IconeCura
+@onready var icone_veneno: TextureRect = $PainelAdaptacao/Icones/IconeVeneno
+@onready var anel_dps: TextureRect = $PainelAdaptacao/Icones/IconeDps/AnelDps
+@onready var anel_cura: TextureRect = $PainelAdaptacao/Icones/IconeCura/AnelCura
+@onready var anel_veneno: TextureRect = $PainelAdaptacao/Icones/IconeVeneno/AnelVeneno
+@onready var selo_imunidade: TextureRect = $PainelAdaptacao/SeloImunidade
+@onready var label_telegrafo: Label = $LabelTelegrafo
+@onready var label_mini_boss: Label = $LabelMiniBoss
+@onready var linha_mira: TextureRect = $LinhaMira
+@onready var label_aviso_save: Label = $LabelAvisoSave
+@onready var audio_telegrafo: AudioStreamPlayer = $AudioStreamPlayerTelegrafo
+@onready var audio_mini_boss: AudioStreamPlayer = $AudioStreamPlayerMiniBoss
+@onready var timer_aviso_save: Timer = $TimerAvisoSave
 
 # Sinal emitido quando o jogador pressiona o botão de ataque
 signal ataque_pressionado
 
 # Limite acima do qual o ouro é formatado com sufixo K ou M (ex: 1500 -> "1.5K")
 @export var limite_formatacao_k: int = 1000
+
+# --- Paleta (brief §6.2 "Grimório Vivo & Aço Sombrio") ---
+const COR_OLHO_NEUTRO: Color = Color("#6E7479")
+const COR_AMBAR: Color = Color("#E68A2E")
+const COR_JADE: Color = Color("#38B27B")
+const COR_VIOLETA: Color = Color("#8E44AD")
+const COR_CARMESIM: Color = Color("#D9383A")
+const COR_PRATA: Color = Color("#8FA3B0")
+const COR_ICONE_APAGADO: Color = Color("#7C8288")
+
+# --- Texturas dos anéis de saturação (assets/ui) ---
+const TEXTURA_ANEL_VAZIO = preload("res://assets/ui/anel_saturacao_vazio.png")
+const TEXTURA_ANEL_60 = preload("res://assets/ui/anel_saturacao_60.png")
+const TEXTURA_ANEL_CHEIO = preload("res://assets/ui/anel_saturacao_cheio.png")
+
+# --- Sons opcionais: o jogo funciona normalmente sem eles ---
+const CAMINHO_SFX_TELEGRAFO: String = "res://assets/audio/sfx/telegrafo_chefe.ogg"
+const CAMINHO_SFX_MINIBOSS: String = "res://assets/audio/sfx/miniboss_invocado.ogg"
+
+# --- Eixos estilísticos lidos pelo chefe (brief §4.1) ---
+const EIXO_DPS: String = "dps"
+const EIXO_CURA: String = "cura"
+const EIXO_VENENO: String = "veneno"
+
+const ROTULO_DPS: String = "DPS"
+const ROTULO_CURA: String = "CURA"
+const ROTULO_VENENO: String = "VENENO"
 
 func _ready() -> void:
 	# Conecta o sinal do botão de ataque. NÃO inicializa os labels com valores
@@ -27,6 +93,15 @@ func _ready() -> void:
 	# Main é responsável por chamar atualizar_display(ouro, nivel, ouro_por_segundo)
 	# APÓS carregar o save e aplicar recompensas offline.
 	botao_ataque.pressed.connect(_on_botao_ataque_pressionado)
+	timer_aviso_save.timeout.connect(_esconder_aviso_save)
+	_conectar_adaptacao()
+	_conectar_save()
+	_carregar_sons()
+	aplicar_estado_inicial_adaptacao()
+
+# ==============================================================================
+# OURO / NÍVEL
+# ==============================================================================
 
 # Formata um valor de ouro usando sufixos K/M quando atinge o limite configurado.
 # Preserva casas decimais quando relevante (ex: 1500 -> "1.5K", 1000000 -> "1M").
@@ -65,10 +140,216 @@ func _on_botao_ataque_pressionado() -> void:
 	ataque_pressionado.emit()
 
 # Mostra o indicador de evento ativo na HUD.
+# Âmbar #E68A2E — cor de informação tática na paleta do brief (seção 6.2).
 func mostrar_evento_ativo() -> void:
 	label_evento.text = "EVENTO ATIVO 2X"
-	label_evento.modulate = Color("#9B5DE5")  # roxo = evento/prestígio
+	label_evento.modulate = COR_AMBAR
+	label_evento.visible = true
 
 # Esconde o indicador de evento quando o bônus termina.
 func esconder_evento_ativo() -> void:
 	label_evento.text = ""
+	label_evento.visible = false
+
+# ==============================================================================
+# SISTEMA ADAPTATIVO — painel de leitura (brief §4.2)
+# ==============================================================================
+
+# Renderiza o estado atual do chefe uma única vez, no arranque.
+# Depois disso, a HUD só reage aos sinais: não guarda cópia do estado.
+func aplicar_estado_inicial_adaptacao() -> void:
+	atualizar_adaptacao(AdaptationManager.obter_olho(), AdaptationManager.obter_niveis_leitura())
+
+# Aplica o quadro completo de leitura (olho + os três medidores).
+func atualizar_adaptacao(olho: float, leituras: Dictionary) -> void:
+	atualizar_olho(olho)
+	atualizar_leitura(EIXO_DPS, float(leituras.get(EIXO_DPS, 0.0)))
+	atualizar_leitura(EIXO_CURA, float(leituras.get(EIXO_CURA, 0.0)))
+	atualizar_leitura(EIXO_VENENO, float(leituras.get(EIXO_VENENO, 0.0)))
+
+# Atualiza a barra e a cor do olho do chefe.
+# Cinza (neutro) -> âmbar (lendo) -> carmesim (prestes a punir).
+func atualizar_olho(valor: float) -> void:
+	var olho: float = clampf(valor, 0.0, 100.0)
+	barra_olho.value = olho
+	olho_adaptacao.modulate = _cor_do_olho(olho)
+
+# Atualiza o anel de saturação de um eixo (0.0-1.0).
+func atualizar_leitura(eixo: String, nivel: float) -> void:
+	var anel: TextureRect = _anel_do_eixo(eixo)
+	if anel == null:
+		return
+	var textura: Texture2D = TEXTURA_ANEL_VAZIO
+	var cor: Color = COR_OLHO_NEUTRO
+	if nivel >= _limiar_punicao_normalizado():
+		textura = TEXTURA_ANEL_CHEIO
+		cor = _cor_do_eixo(eixo)
+	elif nivel >= BalanceCurves.SATURACAO_MINIMA:
+		textura = TEXTURA_ANEL_60
+		cor = _cor_do_eixo(eixo)
+	anel.texture = textura
+	anel.modulate = cor
+
+# Destaca o ícone do eixo que o chefe está lendo neste momento.
+func atualizar_eixo_alvo(eixo: String) -> void:
+	icone_dps.modulate = _cor_do_icone(eixo == EIXO_DPS)
+	icone_cura.modulate = _cor_do_icone(eixo == EIXO_CURA)
+	icone_veneno.modulate = _cor_do_icone(eixo == EIXO_VENENO)
+
+# ==============================================================================
+# TELEGRAFO E CONTRA-MEDIDA (brief §4.3 / §4.4)
+# ==============================================================================
+
+# Mostra o aviso de telegrafo: o chefe anuncia o eixo que está lendo.
+func mostrar_telegrafo(eixo: String) -> void:
+	label_telegrafo.text = "ELE ESTÁ LENDO: " + _rotulo_do_eixo(eixo)
+	label_telegrafo.visible = true
+	linha_mira.visible = true
+	tocar_telegrafo()
+
+# Esconde o aviso de telegrafo (o jogador corrigiu o estilo ou a janela fechou).
+func esconder_telegrafo() -> void:
+	label_telegrafo.text = ""
+	label_telegrafo.visible = false
+	linha_mira.visible = false
+
+# Mostra a contra-medida em vigor (mini-boss / punição do eixo anunciado).
+func mostrar_mini_boss(eixo: String, rotulo: String = "") -> void:
+	var nome: String = rotulo if not rotulo.is_empty() else _rotulo_do_eixo(eixo)
+	label_mini_boss.text = "CONTRA-MEDIDA: " + nome
+	label_mini_boss.visible = true
+
+# Esconde a contra-medida quando a punição expira.
+func esconder_mini_boss() -> void:
+	label_mini_boss.text = ""
+	label_mini_boss.visible = false
+
+# Mostra ou esconde o selo de imunidade a veneno.
+func mostrar_selo_imunidade(visivel: bool) -> void:
+	selo_imunidade.visible = visivel
+
+# Toca o som do telegrafo, se o arquivo de áudio existir.
+func tocar_telegrafo() -> void:
+	if audio_telegrafo.stream == null:
+		return
+	audio_telegrafo.play()
+
+# ==============================================================================
+# AVISO DE SAVE
+# ==============================================================================
+
+# Mostra um aviso de save degradado (integridade falha ou valor ajustado).
+func mostrar_aviso_save(mensagem: String) -> void:
+	if mensagem.is_empty():
+		return
+	label_aviso_save.text = mensagem
+	label_aviso_save.visible = true
+	timer_aviso_save.start()
+
+func _esconder_aviso_save() -> void:
+	label_aviso_save.text = ""
+	label_aviso_save.visible = false
+
+# ==============================================================================
+# CONEXÕES E HELPERS
+# ==============================================================================
+
+func _conectar_adaptacao() -> void:
+	# Sinais do AdaptationManager: a HUD não guarda cópia do estado, apenas
+	# reage ao que o chefe anuncia (plano adaptativo Step 7).
+	_conectar_sinal(AdaptationManager.leitura_alterada, _on_leitura_alterada)
+	_conectar_sinal(AdaptationManager.olho_alterado, _on_olho_alterado)
+	_conectar_sinal(AdaptationManager.eixo_alterado, _on_eixo_alterado)
+	_conectar_sinal(AdaptationManager.telegrafo_iniciado, _on_telegrafo_iniciado)
+	_conectar_sinal(AdaptationManager.punicao_aplicada, _on_punicao_aplicada)
+	_conectar_sinal(AdaptationManager.punicao_removida, _on_punicao_removida)
+	_conectar_sinal(AdaptationManager.estado_alterado, _on_estado_alterado)
+
+func _conectar_save() -> void:
+	# O aviso de save pode ter sido emitido durante o carregamento (antes de a
+	# HUD existir): por isso o último aviso fica guardado no SaveSystem.
+	_conectar_sinal(SaveSystem.aviso_save, mostrar_aviso_save)
+	mostrar_aviso_save(SaveSystem.ultimo_aviso)
+
+func _conectar_sinal(sinal: Signal, callback: Callable) -> void:
+	if not sinal.is_connected(callback):
+		sinal.connect(callback)
+
+func _carregar_sons() -> void:
+	# Os sons são placeholders do plano: se o arquivo não existir, o jogo
+	# continua funcionando em silêncio (Step 8 do plano adaptativo).
+	if ResourceLoader.exists(CAMINHO_SFX_TELEGRAFO):
+		audio_telegrafo.stream = load(CAMINHO_SFX_TELEGRAFO)
+	if ResourceLoader.exists(CAMINHO_SFX_MINIBOSS):
+		audio_mini_boss.stream = load(CAMINHO_SFX_MINIBOSS)
+
+func _on_leitura_alterada(eixo: String, nivel: float) -> void:
+	atualizar_leitura(eixo, nivel)
+
+func _on_olho_alterado(novo_valor: float) -> void:
+	atualizar_olho(novo_valor)
+
+func _on_eixo_alterado(novo_eixo: String) -> void:
+	atualizar_eixo_alvo(novo_eixo)
+
+func _on_telegrafo_iniciado(eixo: String) -> void:
+	mostrar_telegrafo(eixo)
+
+func _on_punicao_aplicada(eixo: String, variante: EnemyVariant) -> void:
+	mostrar_mini_boss(eixo, variante.obter_rotulo())
+	mostrar_selo_imunidade(variante.eh_imune_veneno())
+	if audio_mini_boss.stream != null:
+		audio_mini_boss.play()
+
+func _on_punicao_removida(_eixo: String) -> void:
+	esconder_mini_boss()
+	mostrar_selo_imunidade(false)
+
+func _on_estado_alterado(estado: int) -> void:
+	# O telegrafo só vale enquanto o chefe está no estado TELEGRAFA.
+	if estado != AdaptationManager.Estado.TELEGRAFA:
+		esconder_telegrafo()
+
+func _anel_do_eixo(eixo: String) -> TextureRect:
+	match eixo:
+		EIXO_DPS:
+			return anel_dps
+		EIXO_CURA:
+			return anel_cura
+		EIXO_VENENO:
+			return anel_veneno
+	return null
+
+func _rotulo_do_eixo(eixo: String) -> String:
+	match eixo:
+		EIXO_DPS:
+			return ROTULO_DPS
+		EIXO_CURA:
+			return ROTULO_CURA
+		EIXO_VENENO:
+			return ROTULO_VENENO
+	return eixo.to_upper()
+
+func _cor_do_eixo(eixo: String) -> Color:
+	match eixo:
+		EIXO_DPS:
+			return COR_AMBAR
+		EIXO_CURA:
+			return COR_JADE
+		EIXO_VENENO:
+			return COR_VIOLETA
+	return COR_OLHO_NEUTRO
+
+func _cor_do_icone(destacado: bool) -> Color:
+	return Color.WHITE if destacado else COR_ICONE_APAGADO
+
+func _cor_do_olho(valor: float) -> Color:
+	if valor <= BalanceCurves.LIMIAR_TELEGRAFIA:
+		var t: float = clampf(valor / maxf(BalanceCurves.LIMIAR_TELEGRAFIA, 0.001), 0.0, 1.0)
+		return COR_OLHO_NEUTRO.lerp(COR_AMBAR, t)
+	var faixa: float = maxf(BalanceCurves.LIMIAR_PUNICAO - BalanceCurves.LIMIAR_TELEGRAFIA, 0.001)
+	var t2: float = clampf((valor - BalanceCurves.LIMIAR_TELEGRAFIA) / faixa, 0.0, 1.0)
+	return COR_AMBAR.lerp(COR_CARMESIM, t2)
+
+func _limiar_punicao_normalizado() -> float:
+	return BalanceCurves.LIMIAR_PUNICAO / 100.0

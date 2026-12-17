@@ -16,3 +16,6 @@ Thumbs.db
 *.apk
 *.pck
 *.zip
+
+# Scratch de sondas de depuração
+.probe*/
