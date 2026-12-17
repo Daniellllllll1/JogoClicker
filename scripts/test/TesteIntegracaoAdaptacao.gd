@@ -21,11 +21,23 @@ extends Node
 #      dano de clique na economia.
 #   4. Main._salvar_estado() persiste os 6 campos adaptativos (brief §9.3).
 #
+# HIGIENE DA SUÍTE (itens LOW-03/LOW-04 da revisão de qualidade da suíte —
+# distintos dos LOW-03/LOW-04 do relatório de segurança, que tratam do teto de
+# ouro do EconomyManager e do dano negativo do Combat):
+#   HIGIENE-01 — `_preparar()` é idempotente: uma segunda chamada não repete o
+#     trabalho caro (reset do save, instanciação da cena) nem duplica efeitos
+#     colaterais (cena Main duplicada na árvore).
+#   HIGIENE-02 — o estado global do autoload AdaptationManager (leituras, olho,
+#     eixo alvo, cooldown) volta ao ponto de partida no fim da suíte: o
+#     autoload é global, então o que a suíte escreve nele não pode vazar para
+#     fora dela nem para o teste seguinte.
+#
 # IMPORTANTE: o autoload SaveSystem é redirecionado para um arquivo SEPARADO
 # ("user://save_teste_integracao.json"). O save real do jogador não é tocado.
 # ==============================================================================
 
 const CAMINHO_TESTE := "user://save_teste_integracao.json"
+const CAMINHO_MAIN := "res://scenes/Main.tscn"
 const FRAMES_ESPERA := 3
 const CLIQUES_DE_TESTE := 5
 
@@ -34,6 +46,8 @@ var _hud = null
 var _save_autoload = null
 var _adaptacao = null
 var _economia = null
+var _preparado: bool = false
+var _estado_inicial: Dictionary = {}
 var testes_passaram: int = 0
 var testes_falharam: int = 0
 
@@ -60,6 +74,17 @@ func _executar() -> void:
 	await _esperar(FRAMES_ESPERA)
 	_verificar_save()
 
+	# HIGIENE-02: o estado global do autoload é restaurado e conferido.
+	_restaurar_estado_adaptacao()
+	_verificar_estado_restaurado()
+
+	# HIGIENE-01: a idempotência de `_preparar()` é conferida DEPOIS da
+	# restauração de propósito — sem o early-return, a segunda chamada
+	# recriaria a cena Main, e a cena nova reidrata o AdaptationManager
+	# zerando o estado; a checagem de restauração precisa ter rodado antes
+	# para provar que a restauração aconteceu de fato.
+	_verificar_preparacao_idempotente()
+
 	print("\n=== RESULTADO FINAL ===")
 	print("Testes passaram: %d" % testes_passaram)
 	print("Testes falharam: %d" % testes_falharam)
@@ -67,7 +92,17 @@ func _executar() -> void:
 	_limpar()
 
 # Prepara o ambiente: redireciona o save e sobe a cena principal.
+#
+# HIGIENE-01 — é IDEMPOTENTE: se o ambiente já está preparado, a chamada
+# retorna de imediato. Sem este early-return, preparar de novo repete o
+# trabalho caro (reset do save, instanciação da cena Main) e duplica efeitos
+# colaterais (uma segunda cena Main na árvore, com os seus próprios
+# ouvintes de sinal). A flag só é ligada quando a preparação termina sem
+# erro — uma preparação falha pode ser tentada de novo.
 func _preparar() -> bool:
+	if _preparado:
+		return true
+
 	var raiz = get_tree().root
 	_save_autoload = raiz.get_node_or_null("SaveSystem")
 	_adaptacao = raiz.get_node_or_null("AdaptationManager")
@@ -76,10 +111,14 @@ func _preparar() -> bool:
 		print("  [FALHOU] autoloads ausentes na árvore")
 		return false
 
+	# Retrato do estado global do autoload ANTES de qualquer escrita da suíte:
+	# é o ponto de retorno do teardown (HIGIENE-02).
+	_capturar_estado_inicial()
+
 	_save_autoload.caminho_save = CAMINHO_TESTE
 	_save_autoload.resetar()
 
-	var cena = load("res://scenes/Main.tscn")
+	var cena = load(CAMINHO_MAIN)
 	if cena == null:
 		print("  [FALHOU] não foi possível carregar scenes/Main.tscn")
 		return false
@@ -90,7 +129,98 @@ func _preparar() -> bool:
 	if _hud == null:
 		print("  [FALHOU] HUD não encontrada dentro de Main.tscn")
 		return false
+
+	_preparado = true
 	return true
+
+# Fotografa o estado global do AdaptationManager antes de a suíte escrever
+# nele. O autoload é global: sem este retrato, o que os testes escrevem
+# (leituras, olho, eixo alvo, cooldown) sobrevive à suíte.
+func _capturar_estado_inicial() -> void:
+	_estado_inicial = {
+		"leituras": _adaptacao.obter_niveis_leitura(),
+		"olho": _adaptacao.obter_olho(),
+		"eixo": _adaptacao.obter_eixo_atual(),
+		"cooldown": _adaptacao.obter_cooldown_restante(),
+		"fase": _adaptacao.obter_fase_chefe(),
+	}
+
+# Devolve o AdaptationManager ao estado do início da suíte.
+# `aplicar_estado_salvo` reidrata o estado completo (leituras, olho, eixo
+# alvo, cooldown) e limpa a punição — inclusive o multiplicador que ela
+# injeta no EconomyManager.
+func _restaurar_estado_adaptacao() -> void:
+	if _adaptacao == null or _estado_inicial.is_empty():
+		return
+	# A fase ANTES da reidratação: é ela que decide se a punição volta ativa.
+	_adaptacao.definir_fase_chefe(int(_estado_inicial["fase"]))
+	var leituras: Dictionary = _estado_inicial["leituras"]
+	_adaptacao.aplicar_estado_salvo(
+		leituras.duplicate(),
+		float(_estado_inicial["olho"]),
+		String(_estado_inicial["eixo"]),
+		float(_estado_inicial["cooldown"])
+	)
+
+# Prova que o estado global voltou ao ponto de partida: sem isto, a
+# restauração seria só uma afirmação sem evidência.
+func _verificar_estado_restaurado() -> void:
+	if _estado_inicial.is_empty():
+		return
+	var leituras: Dictionary = _adaptacao.obter_niveis_leitura()
+	var iniciais: Dictionary = _estado_inicial["leituras"]
+	for eixo in AdaptationManager.EIXOS:
+		var inicial: float = float(iniciais.get(eixo, 0.0))
+		var atual: float = float(leituras.get(eixo, 0.0))
+		assert_true(
+			is_equal_approx(atual, inicial),
+			"a leitura de %s volta ao valor inicial (%.3f)" % [eixo, atual]
+		)
+	assert_true(
+		is_equal_approx(_adaptacao.obter_olho(), float(_estado_inicial["olho"])),
+		"o olho de adaptação volta ao valor inicial (%.1f)" % _adaptacao.obter_olho()
+	)
+	assert_equal(
+		_adaptacao.obter_eixo_atual(),
+		String(_estado_inicial["eixo"]),
+		"o eixo alvo volta ao valor inicial"
+	)
+	assert_true(
+		is_equal_approx(_adaptacao.obter_cooldown_restante(), float(_estado_inicial["cooldown"])),
+		"o cooldown de troca volta ao valor inicial (%.1f)" % _adaptacao.obter_cooldown_restante()
+	)
+	assert_equal(
+		_adaptacao.obter_fase_chefe(),
+		int(_estado_inicial["fase"]),
+		"a fase do chefe volta ao valor inicial"
+	)
+	assert_equal(
+		_adaptacao.obter_eixo_punido(),
+		"",
+		"nenhuma punição fica pendurada no AdaptationManager"
+	)
+	assert_true(
+		is_equal_approx(_economia.obter_dano_clique_efetivo(), _economia.obter_dano_clique()),
+		"a punição não vaza para o multiplicador de dano da economia"
+	)
+
+# Prova que `_preparar()` é idempotente: a segunda chamada não recria a cena
+# Main, não troca a HUD em uso e não duplica nada na árvore.
+func _verificar_preparacao_idempotente() -> void:
+	var main_esperado = _main
+	var hud_esperado = _hud
+	var filhos_antes: int = get_child_count()
+
+	var preparou: bool = _preparar()
+
+	assert_true(preparou, "a segunda chamada de _preparar() continua reportando sucesso")
+	assert_true(_main == main_esperado, "a segunda chamada de _preparar() não troca a cena Main em uso")
+	assert_true(_hud == hud_esperado, "a segunda chamada de _preparar() não troca a HUD em uso")
+	assert_equal(
+		get_child_count(),
+		filhos_antes,
+		"a segunda chamada de _preparar() não duplica cenas na árvore"
+	)
 
 # Espera N quadros do processo (deixa sinais e _process rodarem).
 func _esperar(quadros: int) -> void:
