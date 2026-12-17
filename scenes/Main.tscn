@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" uid="uid://cp47ckdo4dlib" path="res://scripts/Main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/HUD.tscn" id="2_hud"]
@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/OfflineReward.tscn" id="4_offline"]
 [ext_resource type="PackedScene" path="res://scenes/EventManager.tscn" id="5_event"]
 [ext_resource type="PackedScene" path="res://scenes/Upgrades.tscn" id="6_upgrades"]
+[ext_resource type="Script" path="res://scripts/game/Jogador.gd" id="7_jogador"]
+[ext_resource type="Script" path="res://scripts/game/Veneno.gd" id="8_veneno"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -19,3 +21,9 @@ script = ExtResource("1_main")
 [node name="EventManager" parent="." instance=ExtResource("5_event")]
 
 [node name="Upgrades" parent="." instance=ExtResource("6_upgrades")]
+
+[node name="Jogador" type="Node" parent="."]
+script = ExtResource("7_jogador")
+
+[node name="Veneno" type="Node" parent="."]
+script = ExtResource("8_veneno")

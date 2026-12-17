@@ -26,6 +26,11 @@ class_name HUD
 # - LabelMiniBoss                              (Label)  -> contra-medida em acao
 # - LinhaMira                                  (TextureRect) -> mira do alvo lido
 # - LabelAvisoSave                             (Label)  -> aviso de save degradado
+# - PainelVida/VBoxVida/LabelVida              (Label)  -> vida do jogador
+# - PainelVida/VBoxVida/BarraVidaJogador       (ProgressBar) -> barra de vida
+# - PainelVida/VBoxVida/BotaoCura              (Button) -> cura com custo
+# - PainelVida/VBoxVida/LabelCooldownCura      (Label)  -> cooldown da cura
+# - PainelVida/VBoxVida/LabelStacksVeneno      (Label)  -> stacks no inimigo
 # - AudioStreamPlayerTelegrafo                 (AudioStreamPlayer)
 # - AudioStreamPlayerMiniBoss                  (AudioStreamPlayer)
 # - TimerAvisoSave                             (Timer)
@@ -48,12 +53,19 @@ class_name HUD
 @onready var label_mini_boss: Label = $LabelMiniBoss
 @onready var linha_mira: TextureRect = $LinhaMira
 @onready var label_aviso_save: Label = $LabelAvisoSave
+@onready var label_vida: Label = $PainelVida/VBoxVida/LabelVida
+@onready var barra_vida: ProgressBar = $PainelVida/VBoxVida/BarraVidaJogador
+@onready var botao_cura: Button = $PainelVida/VBoxVida/BotaoCura
+@onready var label_cooldown_cura: Label = $PainelVida/VBoxVida/LabelCooldownCura
+@onready var label_stacks_veneno: Label = $PainelVida/VBoxVida/LabelStacksVeneno
 @onready var audio_telegrafo: AudioStreamPlayer = $AudioStreamPlayerTelegrafo
 @onready var audio_mini_boss: AudioStreamPlayer = $AudioStreamPlayerMiniBoss
 @onready var timer_aviso_save: Timer = $TimerAvisoSave
 
 # Sinal emitido quando o jogador pressiona o botão de ataque
 signal ataque_pressionado
+# Sinal emitido quando o jogador pede para se curar (custo/cooldown em Main)
+signal cura_pressionada
 
 # Limite acima do qual o ouro é formatado com sufixo K ou M (ex: 1500 -> "1.5K")
 @export var limite_formatacao_k: int = 1000
@@ -93,6 +105,7 @@ func _ready() -> void:
 	# Main é responsável por chamar atualizar_display(ouro, nivel, ouro_por_segundo)
 	# APÓS carregar o save e aplicar recompensas offline.
 	botao_ataque.pressed.connect(_on_botao_ataque_pressionado)
+	botao_cura.pressed.connect(_on_botao_cura_pressionado)
 	timer_aviso_save.timeout.connect(_esconder_aviso_save)
 	_conectar_adaptacao()
 	_conectar_save()
@@ -138,6 +151,39 @@ func atualizar_ouro_por_segundo(valor: float) -> void:
 
 func _on_botao_ataque_pressionado() -> void:
 	ataque_pressionado.emit()
+
+func _on_botao_cura_pressionado() -> void:
+	cura_pressionada.emit()
+
+# ==============================================================================
+# VIDA DO JOGADOR, CURA E VENENO (Onda 2)
+# ==============================================================================
+
+# Atualiza a barra e o texto de vida do jogador.
+func atualizar_vida_jogador(atual: float, maxima: float) -> void:
+	barra_vida.max_value = maxf(maxima, 1.0)
+	barra_vida.value = clampf(atual, 0.0, maxima)
+	label_vida.text = "Vida: %d/%d" % [roundi(atual), roundi(maxima)]
+	label_vida.modulate = COR_CARMESIM if atual <= maxima * 0.25 else Color.WHITE
+
+# Mostra a contagem da recuperação enquanto o jogador está caído
+# (brief §3.14: cai e volta sozinho, sem game over).
+func mostrar_recuperacao(restante: float) -> void:
+	label_vida.text = "CAÍDO — volta em %.1fs" % maxf(restante, 0.0)
+	label_vida.modulate = COR_CARMESIM
+
+# Atualiza o botão de cura: custo em ouro, cooldown e disponibilidade.
+func atualizar_botao_cura(custo: int, ouro: int, cooldown_restante: float) -> void:
+	botao_cura.text = "CURAR (%d ouro)" % custo
+	botao_cura.disabled = cooldown_restante > 0.0 or ouro < custo
+	if cooldown_restante > 0.0:
+		label_cooldown_cura.text = "Recarga: %.1fs" % cooldown_restante
+	else:
+		label_cooldown_cura.text = "Pronto"
+
+# Indicador de stacks de veneno no inimigo (Violeta Tóxico, brief §3.2).
+func atualizar_stacks_veneno(stacks: int) -> void:
+	label_stacks_veneno.text = "VENENO NO INIMIGO: %d" % stacks
 
 # Mostra o indicador de evento ativo na HUD.
 # Âmbar #E68A2E — cor de informação tática na paleta do brief (seção 6.2).

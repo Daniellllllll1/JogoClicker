@@ -26,13 +26,25 @@ class_name Upgrades
 @onready var _label_custo_auto: Label = $PanelPrincipal/VBoxContainer/CardAuto/LabelCustoAuto
 @onready var _botao_auto: Button = $PanelPrincipal/VBoxContainer/CardAuto/BotaoComprarAuto
 
+@onready var _label_nivel_cura: Label = $PanelPrincipal/VBoxContainer/CardCura/LabelNivelCura
+@onready var _label_custo_cura: Label = $PanelPrincipal/VBoxContainer/CardCura/LabelCustoCura
+@onready var _botao_cura: Button = $PanelPrincipal/VBoxContainer/CardCura/BotaoComprarCura
+
+@onready var _label_nivel_veneno: Label = $PanelPrincipal/VBoxContainer/CardVeneno/LabelNivelVeneno
+@onready var _label_custo_veneno: Label = $PanelPrincipal/VBoxContainer/CardVeneno/LabelCustoVeneno
+@onready var _botao_veneno: Button = $PanelPrincipal/VBoxContainer/CardVeneno/BotaoComprarVeneno
+
 # Sinal emitido quando qualquer upgrade é comprado (assinatura preservada)
 signal upgrade_comprado
+# Pedido de compra dos upgrades de estilo da Onda 2 (quem paga é o Main).
+signal compra_estilo_solicitada(tipo: String)
 
 func _ready() -> void:
 	_botao_ops.pressed.connect(_on_comprar_ops)
 	_botao_dano.pressed.connect(_on_comprar_dano)
 	_botao_auto.pressed.connect(_on_comprar_auto)
+	_botao_cura.pressed.connect(_on_comprar_cura)
+	_botao_veneno.pressed.connect(_on_comprar_veneno)
 	# Mantém os botões sincronizados com o ouro do EconomyManager.
 	# O sinal ouro_alterado emite um int, mas atualizar_display() não recebe
 	# argumentos; o wrapper descarta o valor e só redesenha.
@@ -76,6 +88,28 @@ func _on_comprar_auto() -> void:
 	EconomyManager.comprar_upgrade_auto()
 	atualizar_display()
 	upgrade_comprado.emit()
+
+# --- Upgrades de estilo da Onda 2 (cura e veneno) -----------------------------
+# O custo e o estado vêm do Main (que guarda os níveis); esta tela só desenha
+# e avisa o pedido de compra.
+
+func _on_comprar_cura() -> void:
+	compra_estilo_solicitada.emit("cura")
+
+func _on_comprar_veneno() -> void:
+	compra_estilo_solicitada.emit("veneno")
+
+# Atualiza um card da Onda 2: nível, custo e disponibilidade pelo ouro atual.
+func atualizar_card_onda2(tipo: String, nivel: int, custo: int, ouro: int) -> void:
+	match tipo:
+		"cura":
+			_label_nivel_cura.text = "Nível: %d" % nivel
+			_label_custo_cura.text = "Custo: %d ouro" % custo
+			_botao_cura.disabled = ouro < custo
+		"veneno":
+			_label_nivel_veneno.text = "Nível: %d" % nivel
+			_label_custo_veneno.text = "Custo: %d ouro" % custo
+			_botao_veneno.disabled = ouro < custo
 
 # Atualiza os textos e habilita/desabilita os botões conforme o ouro disponível.
 # Toda leitura de estado é feita via EconomyManager (fonte única de verdade).

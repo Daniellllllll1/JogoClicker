@@ -8,9 +8,9 @@ script = ExtResource("1_upgrades")
 
 [node name="PanelPrincipal" type="PanelContainer" parent="."]
 anchors_preset = 7
-size = Vector2(420, 460)
+size = Vector2(420, 700)
 offset_left = 430
-offset_top = 140
+offset_top = 10
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelPrincipal"]
 anchors_preset = 15
@@ -52,4 +52,28 @@ text = "Nível: 0"
 text = "Custo: 40 ouro"
 
 [node name="BotaoComprarAuto" type="Button" parent="PanelPrincipal/VBoxContainer/CardAuto"]
+text = "Comprar"
+
+[node name="CardCura" type="PanelContainer" parent="PanelPrincipal/VBoxContainer"]
+size = Vector2(200, 140)
+
+[node name="LabelNivelCura" type="Label" parent="PanelPrincipal/VBoxContainer/CardCura"]
+text = "Nível: 0"
+
+[node name="LabelCustoCura" type="Label" parent="PanelPrincipal/VBoxContainer/CardCura"]
+text = "Custo: 12 ouro"
+
+[node name="BotaoComprarCura" type="Button" parent="PanelPrincipal/VBoxContainer/CardCura"]
+text = "Comprar"
+
+[node name="CardVeneno" type="PanelContainer" parent="PanelPrincipal/VBoxContainer"]
+size = Vector2(200, 140)
+
+[node name="LabelNivelVeneno" type="Label" parent="PanelPrincipal/VBoxContainer/CardVeneno"]
+text = "Nível: 0"
+
+[node name="LabelCustoVeneno" type="Label" parent="PanelPrincipal/VBoxContainer/CardVeneno"]
+text = "Custo: 15 ouro"
+
+[node name="BotaoComprarVeneno" type="Button" parent="PanelPrincipal/VBoxContainer/CardVeneno"]
 text = "Comprar"

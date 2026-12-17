@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" uid="uid://cnojf5encpl3s" path="res://scripts/ui/HUD.gd" id="1_hud"]
 [ext_resource type="Texture2D" uid="uid://b02lhyydyrvly" path="res://assets/ui/olho_adaptacao.png" id="2_olho"]
@@ -22,6 +22,9 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barra_olho"]
+bg_color = Color(0.85098, 0.219608, 0.227451, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barra_vida"]
 bg_color = Color(0.85098, 0.219608, 0.227451, 1)
 
 [node name="HUD" type="Control"]
@@ -237,6 +240,45 @@ grow_vertical = 0
 modulate = Color(0.901961, 0.541176, 0.180392, 1)
 text = ""
 visible = false
+
+[node name="PainelVida" type="PanelContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -260.0
+offset_right = 300.0
+offset_bottom = -90.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_painel_adaptacao")
+
+[node name="VBoxVida" type="VBoxContainer" parent="PainelVida"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LabelVida" type="Label" parent="PainelVida/VBoxVida"]
+text = "Vida: 100/100"
+
+[node name="BarraVidaJogador" type="ProgressBar" parent="PainelVida/VBoxVida"]
+custom_minimum_size = Vector2(0, 18)
+theme_override_styles/fill = SubResource("StyleBoxFlat_barra_vida")
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="BotaoCura" type="Button" parent="PainelVida/VBoxVida"]
+modulate = Color(0.219608, 0.698039, 0.482353, 1)
+text = "CURAR (12 ouro)"
+
+[node name="LabelCooldownCura" type="Label" parent="PainelVida/VBoxVida"]
+text = "Pronto"
+
+[node name="LabelStacksVeneno" type="Label" parent="PainelVida/VBoxVida"]
+modulate = Color(0.556863, 0.266667, 0.678431, 1)
+text = "VENENO NO INIMIGO: 0"
 
 [node name="AudioStreamPlayerTelegrafo" type="AudioStreamPlayer" parent="."]
 
