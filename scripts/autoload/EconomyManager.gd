@@ -29,6 +29,13 @@ signal ouro_por_segundo_alterado(novo_valor: float)
 signal dano_clique_alterado(novo_valor: float)
 signal dano_auto_alterado(novo_valor: float)
 
+# Emitido quando o saldo CRESCE por ganho de ouro (e não por gasto).
+#
+# É o funil observável de todo ouro que entra no jogo: recompensa de inimigo,
+# ouro por segundo, prêmios de missão e de conquista. Os painéis de missões e
+# conquistas escutam este sinal para contar o progresso do eixo "ouro".
+signal ouro_ganho(valor: int)
+
 # --- Estado interno da economia (acesso somente-leitura via getters) ---
 
 var ouro: int = 0
@@ -49,6 +56,14 @@ var multiplicador_dano_clique: float = 1.0
 var multiplicador_dano_auto: float = 1.0
 var multiplicador_cura: float = 1.0
 var imune_veneno: bool = false
+
+# --- Multiplicador permanente (Almas do prestígio) ---
+#
+# As Almas são a progressão permanente do jogo: elas multiplicam TODO o ouro
+# ganho pelo jogador (brief §3.10). O valor é DERIVADO das Almas totais por
+# `Prestige.multiplicador_permanente()` e não é salvo: o save guarda as Almas,
+# o multiplicador é recalculado no boot.
+var multiplicador_permanente: float = 1.0
 
 func _ready() -> void:
 	# EconomyManager não carrega o save sozinho. O estado inicial é injetado
@@ -137,10 +152,18 @@ func carregar_do_salve(
 ### produzir um valor que o próprio save rejeitaria na carga seguinte, e o
 ### jogador veria o progresso ser truncado sem aviso.
 func ganhar_ouro(valor: int) -> void:
-	if valor < 0:
+	if valor <= 0:
 		return
-	ouro = mini(ouro + valor, BalanceCurves.OURO_MAXIMO)
+	# O multiplicador permanente das Almas entra AQUI, no funil único de todo
+	# ouro: recompensa de inimigo, ouro por segundo, prêmio de missão e prêmio
+	# de conquista passam todos por este ponto. Aplicar o bônus em cada
+	# chamada em vez disso espalharia a regra por todo o jogo.
+	var efetivo: int = int(floor(float(valor) * multiplicador_permanente))
+	if efetivo <= 0:
+		return
+	ouro = mini(ouro + efetivo, BalanceCurves.OURO_MAXIMO)
 	ouro_alterado.emit(ouro)
+	ouro_ganho.emit(efetivo)
 	_recalcular_nivel()
 
 # Recalcula o nível do jogador a partir do ouro.
@@ -227,3 +250,48 @@ func obter_dano_clique_efetivo() -> float:
 ### Dano por segundo do auto-ataque efetivo, já com a punição vigente aplicada.
 func obter_dano_auto_efetivo() -> float:
 	return dano_auto * multiplicador_dano_auto
+
+# -----------------------------------------------------------------------------
+# Progressão permanente (Almas do prestígio)
+# -----------------------------------------------------------------------------
+
+### Define o multiplicador permanente das Almas.
+### O valor vem de `Prestige.multiplicador_permanente(almas_totais)`.
+func definir_multiplicador_permanente(multiplicador: float) -> void:
+	multiplicador_permanente = maxf(multiplicador, 1.0)
+
+
+func obter_multiplicador_permanente() -> float:
+	return multiplicador_permanente
+
+
+### Ouro por segundo EFETIVO, já com as Almas aplicadas.
+### É o valor mostrado na HUD; `obter_ouro_por_segundo()` continua sendo a
+### curva BASE (a que o save persiste), para o multiplicador não ser aplicado
+### duas vezes.
+func obter_ouro_por_segundo_efetivo() -> float:
+	return ouro_por_segundo * multiplicador_permanente
+
+# -----------------------------------------------------------------------------
+# Reset da corrida (prestígio)
+# -----------------------------------------------------------------------------
+
+### Aplica um estado de corrida completo ao EconomyManager.
+###
+### Usado pelo prestígio: quem decide os VALORES do reset é o `Prestige`
+### (fonte única de verdade); aqui eles só viram estado vivo, com os sinais
+### emitidos para a HUD refletir a troca na hora.
+func restaurar_corrida(estado: Dictionary) -> void:
+	ouro = int(estado.get("ouro", 0))
+	nivel = clampi(int(estado.get("nivel", 1)), 1, BalanceCurves.NIVEL_MAXIMO)
+	ouro_por_segundo = float(estado.get("ouro_por_segundo", BalanceCurves.OPS_BASE))
+	dano_clique = float(estado.get("dano_clique", BalanceCurves.DANO_BASE))
+	dano_auto = float(estado.get("dano_auto", BalanceCurves.AUTO_BASE))
+	nivel_ops = int(estado.get("nivel_ops", 0))
+	nivel_dano = int(estado.get("nivel_dano", 0))
+	nivel_auto = int(estado.get("nivel_auto", 0))
+	ouro_alterado.emit(ouro)
+	nivel_alterado.emit(nivel)
+	ouro_por_segundo_alterado.emit(ouro_por_segundo)
+	dano_clique_alterado.emit(dano_clique)
+	dano_auto_alterado.emit(dano_auto)

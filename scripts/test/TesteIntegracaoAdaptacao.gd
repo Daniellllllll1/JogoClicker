@@ -302,7 +302,8 @@ func _verificar_save() -> void:
 	save2.caminho_save = CAMINHO_TESTE
 	save2.carregar()
 
-	assert_equal(save2.save_version, 3, "save gravado no schema atual (v3)")
+	assert_equal(save2.save_version, load("res://scripts/core/SaveIntegrity.gd").VERSAO_ATUAL,
+		"save gravado no schema atual")
 	assert_true(save2.leitura_dps > 0.0, "leitura de dps persistida (%.3f)" % save2.leitura_dps)
 	assert_true(save2.olho_adaptacao > 0.0, "olho de adaptação persistido (%.1f)" % save2.olho_adaptacao)
 	assert_equal(save2.eixo_alvo, "dps", "eixo alvo persistido")

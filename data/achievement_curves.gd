@@ -108,3 +108,13 @@ const CATALOGO := [
 		"tipo": "punicao", "alvo": 1, "recompensa_ouro": 100
 	},
 ]
+
+# Recompensa em ouro de uma conquista pelo id (0 quando o id não existe).
+#
+# Existe para que chamadores (HUD, testes, tela de conquistas) não repitam o
+# número do prêmio: o catálogo é a fonte única de verdade.
+static func recompensa_por_id(id: String) -> int:
+	for item in CATALOGO:
+		if String(item.get("id", "")) == id:
+			return int(item.get("recompensa_ouro", 0))
+	return 0

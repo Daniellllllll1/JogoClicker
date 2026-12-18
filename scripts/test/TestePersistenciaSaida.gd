@@ -108,7 +108,8 @@ func _verificar() -> void:
 	assert_equal(save2.nivel_ops, 1, "upgrade de ouro/segundo persistido na saída")
 	assert_true(save2.dano_clique > 1.0, "dano por clique do upgrade persistido (%.2f)" % save2.dano_clique)
 	assert_true(save2.ouro_por_segundo > 1.0, "ouro por segundo do upgrade persistido (%.2f)" % save2.ouro_por_segundo)
-	assert_equal(save2.save_version, 3, "save gravado no schema atual (v3)")
+	assert_equal(save2.save_version, load("res://scripts/core/SaveIntegrity.gd").VERSAO_ATUAL,
+		"save gravado no schema atual")
 	assert_true(save2.timestamp_saida > 0, "timestamp de saída gravado")
 
 	print("\n=== RESULTADO FINAL ===")

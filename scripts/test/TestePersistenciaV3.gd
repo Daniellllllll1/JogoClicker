@@ -285,12 +285,13 @@ func _testar_migracao_v2_para_v3() -> void:
 			assert_equal(obtido, esperado, "v2: %s preservado na migração" % campo)
 	# Campo que só existe no v3 entra com o default seguro.
 	assert_equal(save.inimigo_numero, 1, "v2: inimigo_numero ausente assume 1")
-	assert_equal(save.save_version, 3, "v2: save_version migrada para a atual")
+	assert_equal(save.save_version, SaveIntegrity.VERSAO_ATUAL, "v2: save_version migrada para a atual")
 	assert_equal(_avisos_capturados.size(), 0, "v2: migração sem aviso de ajuste de valor")
 	# O save regravado é do esquema v3 e continua carregando.
 	save.salvar()
 	var regravado: Dictionary = _ler_save_bruto()
-	assert_equal(int(regravado.get("save_version", 0)), 3, "v2: save regravado é v3")
+	assert_equal(int(regravado.get("save_version", 0)), SaveIntegrity.VERSAO_ATUAL,
+		"v2: save regravado é o esquema vivo")
 	assert_equal(int(regravado.get("inimigo_numero", -1)), 1, "v2: save regravado carrega o inimigo_numero")
 	var save2 = _novo_save(CAMINHO_TESTE)
 	save2.carregar()

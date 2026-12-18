@@ -14,6 +14,7 @@ class_name HUD
 # - InfoPanel/VBoxContainer/LabelOuro          (Label)  -> quantidade de ouro
 # - InfoPanel/VBoxContainer/LabelNivel         (Label)  -> nível atual
 # - InfoPanel/VBoxContainer/LabelOuroPS        (Label)  -> ouro por segundo
+# - InfoPanel/VBoxContainer/LabelZona          (Label)  -> zona, tier e bônus
 # - LabelEvento                                (Label)  -> evento de bônus ativo
 # - BotaoAtaque                                (Button) -> botão de ataque
 # - PainelAdaptacao/OlhoAdaptacao             (TextureRect) -> olho do chefe
@@ -38,6 +39,7 @@ class_name HUD
 @onready var label_ouro: Label = $InfoPanel/VBoxContainer/LabelOuro
 @onready var label_nivel: Label = $InfoPanel/VBoxContainer/LabelNivel
 @onready var label_ouro_por_segundo: Label = $InfoPanel/VBoxContainer/LabelOuroPS
+@onready var label_zona: Label = $InfoPanel/VBoxContainer/LabelZona
 @onready var label_evento: Label = $LabelEvento
 @onready var botao_ataque: Button = $BotaoAtaque
 @onready var olho_adaptacao: TextureRect = $PainelAdaptacao/OlhoAdaptacao
@@ -61,14 +63,32 @@ class_name HUD
 @onready var audio_telegrafo: AudioStreamPlayer = $AudioStreamPlayerTelegrafo
 @onready var audio_mini_boss: AudioStreamPlayer = $AudioStreamPlayerMiniBoss
 @onready var timer_aviso_save: Timer = $TimerAvisoSave
+@onready var label_missao_1: Label = $PainelMissoes/VBoxMissoes/LabelMissao1
+@onready var label_missao_2: Label = $PainelMissoes/VBoxMissoes/LabelMissao2
+@onready var label_missao_3: Label = $PainelMissoes/VBoxMissoes/LabelMissao3
+@onready var label_streak: Label = $PainelMissoes/VBoxMissoes/LabelStreak
+@onready var botao_conquistas: Button = $PainelConquistas/VBoxConquistas/BotaoConquistas
+@onready var scroll_conquistas: ScrollContainer = $PainelConquistas/VBoxConquistas/ScrollConquistas
+@onready var vbox_lista_conquistas: VBoxContainer = $PainelConquistas/VBoxConquistas/ScrollConquistas/VBoxLista
+@onready var label_almas: Label = $PainelPrestigio/VBoxPrestigio/LabelAlmas
+@onready var botao_prestigio: Button = $PainelPrestigio/VBoxPrestigio/BotaoPrestigio
+@onready var label_aviso: Label = $LabelAviso
+@onready var timer_aviso: Timer = $TimerAviso
 
 # Sinal emitido quando o jogador pressiona o botão de ataque
 signal ataque_pressionado
 # Sinal emitido quando o jogador pede para se curar (custo/cooldown em Main)
 signal cura_pressionada
+# Sinal emitido quando o jogador pede para prestigiar (as regras ficam no Main)
+signal prestigio_solicitado
 
 # Limite acima do qual o ouro é formatado com sufixo K ou M (ex: 1500 -> "1.5K")
 @export var limite_formatacao_k: int = 1000
+
+# Cópia de VISTA da lista de conquistas (só para redesenhar a lista quando o
+# jogador a abre; o AchievementManager continua sendo a fonte de verdade).
+var _conquistas: Array = []
+var _lista_conquistas_aberta: bool = false
 
 # --- Paleta (brief §6.2 "Grimório Vivo & Aço Sombrio") ---
 const COR_OLHO_NEUTRO: Color = Color("#6E7479")
@@ -97,6 +117,13 @@ const ROTULO_DPS: String = "DPS"
 const ROTULO_CURA: String = "CURA"
 const ROTULO_VENENO: String = "VENENO"
 
+# Rótulos dos tipos de missão (o painel é apresentacional: ele não conhece as
+# regras de sorteio, só mostra o que o MissionManager entregou).
+const ROTULOS_MISSAO := {
+	"cliques": "Cliques", "abates": "Abates", "ouro": "Ouro",
+	"curas": "Curas", "veneno": "Veneno", "chefe": "Chefe",
+}
+
 func _ready() -> void:
 	# Conecta o sinal do botão de ataque. NÃO inicializa os labels com valores
 	# zerados hardcoded aqui: o _ready do filho (HUD) roda antes do _ready do pai
@@ -106,7 +133,10 @@ func _ready() -> void:
 	# APÓS carregar o save e aplicar recompensas offline.
 	botao_ataque.pressed.connect(_on_botao_ataque_pressionado)
 	botao_cura.pressed.connect(_on_botao_cura_pressionado)
+	botao_prestigio.pressed.connect(_on_botao_prestigio_pressionado)
+	botao_conquistas.pressed.connect(_on_botao_conquistas_pressionado)
 	timer_aviso_save.timeout.connect(_esconder_aviso_save)
+	timer_aviso.timeout.connect(_esconder_aviso)
 	_conectar_adaptacao()
 	_conectar_save()
 	_carregar_sons()
@@ -149,6 +179,23 @@ func atualizar_nivel(valor: int) -> void:
 func atualizar_ouro_por_segundo(valor: float) -> void:
 	label_ouro_por_segundo.text = "Ouro por segundo: %.1f" % valor
 
+# ==============================================================================
+# ZONA (AC-027)
+# ==============================================================================
+
+# Atualiza o rótulo da zona atual: nome da zona, tier e o bônus passivo dela.
+#
+# A HUD é apresentacional: ela não sabe de onde vem a zona, só mostra o que o
+# Main entregou (mesma política do resto do painel).
+func atualizar_zona(nome_zona: String, tier: int, bonus_dano: float, bonus_ouro: float) -> void:
+	label_zona.text = "Zona: %s — T%d (+%d%% dano / +%d%% ouro)" % [
+		nome_zona, tier, _percentual(bonus_dano), _percentual(bonus_ouro)
+	]
+
+# Converte uma fração de bônus em percentual inteiro (0,25 -> 25).
+func _percentual(fracao: float) -> int:
+	return int(round(fracao * 100.0))
+
 func _on_botao_ataque_pressionado() -> void:
 	ataque_pressionado.emit()
 
@@ -164,7 +211,7 @@ func atualizar_vida_jogador(atual: float, maxima: float) -> void:
 	barra_vida.max_value = maxf(maxima, 1.0)
 	barra_vida.value = clampf(atual, 0.0, maxima)
 	label_vida.text = "Vida: %d/%d" % [roundi(atual), roundi(maxima)]
-	label_vida.modulate = COR_CARMESIM if atual <= maxima * 0.25 else Color.WHITE
+	label_vida.modulate = COR_CARMESIM if atual <= maxima * Onda2Curves.FRACAO_VIDA_BAIXA else Color.WHITE
 
 # Mostra a contagem da recuperação enquanto o jogador está caído
 # (brief §3.14: cai e volta sozinho, sem game over).
@@ -295,6 +342,94 @@ func mostrar_aviso_save(mensagem: String) -> void:
 func _esconder_aviso_save() -> void:
 	label_aviso_save.text = ""
 	label_aviso_save.visible = false
+
+# ==============================================================================
+# PAINÉIS GERENCIAIS — MISSÕES, CONQUISTAS E PRESTÍGIO
+# ==============================================================================
+
+# Atualiza o painel de missões com a lista entregue pelo MissionManager.
+#
+# A HUD não guarda cópia do painel: ela redesenha o que o gerenciador entregou.
+func atualizar_missoes(missoes: Array, streak: int) -> void:
+	var labels: Array[Label] = [label_missao_1, label_missao_2, label_missao_3]
+	for i in labels.size():
+		var label: Label = labels[i]
+		if i >= missoes.size():
+			label.text = ""
+			continue
+		var missao: Dictionary = missoes[i]
+		label.text = "%s  %d/%d" % [
+			_rotulo_do_tipo(str(missao.get("tipo", ""))),
+			int(missao.get("progresso", 0)),
+			int(missao.get("alvo", 0)),
+		]
+	label_streak.text = "SEQUÊNCIA: %d" % streak
+
+# Atualiza o contador de conquistas e, se a lista estiver aberta, a lista.
+func atualizar_conquistas(conquistas: Array) -> void:
+	_conquistas = conquistas
+	var obtidas := 0
+	for c in conquistas:
+		if bool(c.get("desbloqueada", false)):
+			obtidas += 1
+	botao_conquistas.text = "CONQUISTAS %d/%d" % [obtidas, conquistas.size()]
+	if _lista_conquistas_aberta:
+		_preencher_lista_conquistas()
+
+# Abre ou fecha a lista de conquistas.
+func _on_botao_conquistas_pressionado() -> void:
+	_lista_conquistas_aberta = not _lista_conquistas_aberta
+	scroll_conquistas.visible = _lista_conquistas_aberta
+	if _lista_conquistas_aberta:
+		_preencher_lista_conquistas()
+
+# Reconstrói a lista de conquistas: um label por conquista.
+#
+# Os filhos antigos são removidos do árbol ANTES do queue_free: sem isso, um
+# redesenho no mesmo quadro poderia liberar os labels recém-criados.
+func _preencher_lista_conquistas() -> void:
+	for filho in vbox_lista_conquistas.get_children():
+		vbox_lista_conquistas.remove_child(filho)
+		filho.queue_free()
+	for c in _conquistas:
+		var label := Label.new()
+		var obtida := bool(c.get("desbloqueada", false))
+		label.text = "%s %s — %s" % [
+			"[x]" if obtida else "[ ]",
+			str(c.get("titulo", "")),
+			str(c.get("descricao", "")),
+		]
+		label.modulate = COR_JADE if obtida else COR_ICONE_APAGADO
+		vbox_lista_conquistas.add_child(label)
+
+# Atualiza o painel de prestígio: saldo de Almas, multiplicador e botão.
+func atualizar_prestigio(nivel: int, almas: int, multiplicador: float, disponivel: bool) -> void:
+	label_almas.text = "ALMAS: %d  (ouro x%.2f)" % [almas, multiplicador]
+	botao_prestigio.text = "PRESTIGIAR (nível %d)" % nivel
+	botao_prestigio.disabled = not disponivel
+
+func _on_botao_prestigio_pressionado() -> void:
+	prestigio_solicitado.emit()
+
+# Rótulo legível do tipo de missão.
+func _rotulo_do_tipo(tipo: String) -> String:
+	return str(ROTULOS_MISSAO.get(tipo, tipo.to_upper()))
+
+# ==============================================================================
+# AVISO DE JOGO
+# ==============================================================================
+
+# Mostra um aviso de jogo (prêmio, prestígio, bloqueio) por alguns segundos.
+func mostrar_aviso(mensagem: String) -> void:
+	if mensagem.is_empty():
+		return
+	label_aviso.text = mensagem
+	label_aviso.visible = true
+	timer_aviso.start()
+
+func _esconder_aviso() -> void:
+	label_aviso.text = ""
+	label_aviso.visible = false
 
 # ==============================================================================
 # CONEXÕES E HELPERS

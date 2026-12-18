@@ -71,7 +71,7 @@ func avancar_tempo(delta: float) -> void:
 	_acumulado += delta
 	# while em vez de if: um delta grande (lag/teste) aplica todos os ticks.
 	var ticks: int = 0
-	while _acumulado >= Onda2Curves.VENENO_INTERVALO_TICK and ticks < 60:
+	while _acumulado >= Onda2Curves.VENENO_INTERVALO_TICK and ticks < Onda2Curves.MAX_TICKS_POR_FRAME:
 		_acumulado -= Onda2Curves.VENENO_INTERVALO_TICK
 		ticks += 1
 		_aplicar_tick()

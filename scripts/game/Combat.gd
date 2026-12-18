@@ -8,12 +8,16 @@ class_name Combat
 # Este script não exige nós obrigatórios na cena, mas pode ser ligado a um
 # Node2D/Sprite que represente o inimigo visualmente, se desejado.
 #
-# As curvas vêm de `data/balance_curves.gd` (brief §4.6 e §9.5):
-#   vida(n)        = 12 * 1.10^(n-1)
-#   recompensa(n)  = 5  * 1.18^(n-1)
-# A vida cresce MAIS DEVAGAR que a recompensa: é o que mantém o número de
-# cliques para matar estável ao longo da progressão (12,6 → 9,6 → 8,5 → 5,9
-# nas quatro faixas de 1–5, 6–20, 21–50, 51–100 inimigos).
+# As curvas vêm de `data/zone_curves.gd` — o mapa de zonas/tiers (AC-027):
+#   vida(n)       = base_da_zona * 1.06^(posicao_no_tier) * 1.5^(tier-1)
+#   recompensa(n) = base_da_zona * 1.18^(posicao_no_tier) * 2.2^(tier-1)
+# O mapa tem 60 inimigos mapeados (4 zonas x 3 tiers x 5) e a última zona
+# continua em profundidade (tier 4, 5, ...), sem teto.
+#
+# A curva global histórica (`data/balance_curves.gd`, brief §4.6/§9.5:
+# vida(n) = 12 * 1.10^(n-1)) continua existindo como referência de
+# balanceamento nas suítes de curva; no jogo vale a curva por zona, que é a
+# mesma progressão quebrada em degraus de tier.
 #
 # Nenhum número mágico aqui: tudo vem das curvas.
 #
@@ -38,6 +42,11 @@ var vida_atual: float = BalanceCurves.VIDA_BASE
 var vida_maxima: float = BalanceCurves.VIDA_BASE
 # Recompensa base em ouro por derrotar um inimigo
 var recompensa_base: int = int(BalanceCurves.RECOMPENSA_BASE)
+
+# Silhueta base do inimigo. O mapa de zonas troca esse sprite por zona
+# (AC-027): o inimigo mostra o sprite da zona, a menos que a variante
+# adaptativa esteja por cima.
+var textura_base: Texture2D = TEXTURA_BASE
 # Número sequencial do inimigo (aumenta a cada derrota)
 var inimigo_numero: int = 1
 
@@ -136,10 +145,21 @@ func definir_inimigo(indice: int) -> void:
 	_configurar_inimigo(inimigo_numero)
 
 # Configura vida e recompensa do inimigo de índice informado (1-based).
+#
+# A curva é a do mapa de zonas (AC-027): o índice global diz em que zona e
+# tier o inimigo está, e é a zona que define a base de vida e de recompensa.
 func _configurar_inimigo(indice: int) -> void:
-	vida_maxima = BalanceCurves.vida_inimigo(indice)
+	vida_maxima = ZoneCurves.vida_inimigo(indice)
 	vida_atual = vida_maxima
-	recompensa_base = int(BalanceCurves.recompensa_inimigo(indice))
+	recompensa_base = int(ZoneCurves.recompensa_inimigo(indice))
+
+# Troca a silhueta base do inimigo (usado pelo mapa de zonas para mostrar o
+# sprite da zona). A variante adaptativa continua por cima, se houver.
+func definir_textura_base(textura: Texture2D) -> void:
+	if textura == null:
+		return
+	textura_base = textura
+	_atualizar_visual()
 
 # Redesenha a silhueta do inimigo conforme a variante vigente.
 func _atualizar_visual() -> void:
@@ -159,7 +179,7 @@ func _textura_da_variante() -> Texture2D:
 			return TEXTURA_SANGUESSUGA
 		EnemyVariant.EIXO_VENENO:
 			return TEXTURA_MONOLITO
-	return TEXTURA_BASE
+	return textura_base
 
 # Calcula o nível do jogador com base no ouro total acumulado
 # (a cada 100 de ouro, sobe um nível)

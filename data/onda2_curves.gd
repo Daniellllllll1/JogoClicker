@@ -22,7 +22,11 @@ const TEMPO_RENASCIMENTO: float = 3.0
 const FRACAO_VIDA_RENASCIMENTO: float = 1.0
 
 # Piso da cura efetiva (brief §4.4: punicao escala, nunca tranca).
-const PISO_CURA: float = 0.25
+#
+# O valor NAO e copiado aqui: vem do BalanceCurves, que e a fonte unica do
+# piso de eficiencia da punicao no jogo inteiro. Duas constantes com o mesmo
+# numero divergem em silencio (LOW-06).
+const PISO_CURA: float = BalanceCurves.PISO_EFICIENCIA_PUNICAO
 
 # --- Inimigo ------------------------------------------------------------------
 # Dano que o inimigo causa no jogador, escalado pelo numero do inimigo.
@@ -45,6 +49,17 @@ const VENENO_FATOR: float = 1.30
 const VENENO_INTERVALO_TICK: float = 1.0
 const CUSTO_VENENO_BASE: int = 15
 const CUSTO_VENENO_FATOR: float = 1.5
+
+# --- Loop e interface ---------------------------------------------------------
+# Intervalo (em segundos) entre as atualizacoes de texto da HUD.
+const INTERVALO_ATUALIZACAO_HUD: float = 0.1
+
+# Teto de ticks processados por quadro (veneno e auto-ataque): protege contra
+# a espiral de morte quando um frame leva muito tempo.
+const MAX_TICKS_POR_FRAME: int = 60
+
+# Fracao da vida maxima abaixo da qual a HUD mostra a vida em carmesim.
+const FRACAO_VIDA_BAIXA: float = 0.25
 
 # ==============================================================================
 # FUNCOES DERIVADAS

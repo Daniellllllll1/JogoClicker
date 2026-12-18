@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" uid="uid://cp47ckdo4dlib" path="res://scripts/Main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/HUD.tscn" id="2_hud"]
@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://scenes/Upgrades.tscn" id="6_upgrades"]
 [ext_resource type="Script" path="res://scripts/game/Jogador.gd" id="7_jogador"]
 [ext_resource type="Script" path="res://scripts/game/Veneno.gd" id="8_veneno"]
+[ext_resource type="PackedScene" path="res://scenes/Boss.tscn" id="9_boss"]
+[ext_resource type="PackedScene" path="res://scenes/MiniBoss.tscn" id="10_miniboss"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -15,6 +17,10 @@ script = ExtResource("1_main")
 [node name="HUD" parent="." instance=ExtResource("2_hud")]
 
 [node name="Combat" parent="." instance=ExtResource("3_combat")]
+
+[node name="Boss" parent="." instance=ExtResource("9_boss")]
+
+[node name="MiniBoss" parent="." instance=ExtResource("10_miniboss")]
 
 [node name="OfflineReward" parent="." instance=ExtResource("4_offline")]
 

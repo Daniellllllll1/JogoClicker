@@ -152,7 +152,8 @@ func _testar_salvar_carregar() -> void:
 	assert_almost_equal(save2.olho_adaptacao, 61.5, "olho_adaptacao salvo/carregado (v2)")
 	assert_equal(save2.eixo_alvo, "dps", "eixo_alvo salvo/carregado (v2)")
 	assert_almost_equal(save2.cooldown_troca, 12.5, "cooldown_troca salvo/carregado (v2)")
-	assert_equal(save2.save_version, 3, "save_version migrada para a atual (B-07)")
+	assert_equal(save2.save_version, load("res://scripts/core/SaveIntegrity.gd").VERSAO_ATUAL,
+		"save_version migrada para a atual (B-07)")
 
 	# O arquivo temporário não pode sobrar em disco após a gravação.
 	assert_false(FileAccess.file_exists(CAMINHO_TESTE + ".tmp"), "sem arquivo temporário remanescente")
@@ -204,9 +205,10 @@ func _testar_migracao_v1() -> void:
 	assert_almost_equal(save2.olho_adaptacao, 0.0, "v1: olho_adaptacao ausente assume 0")
 	assert_equal(save2.eixo_alvo, "", "v1: eixo_alvo ausente assume vazio")
 	assert_almost_equal(save2.cooldown_troca, 0.0, "v1: cooldown_troca ausente assume 0")
-	assert_equal(save2.save_version, 3, "v1: save_version migrada para a atual")
+	assert_equal(save2.save_version, load("res://scripts/core/SaveIntegrity.gd").VERSAO_ATUAL,
+		"v1: save_version migrada para a atual")
 
-	# Depois da migração o save gravado é do esquema v2: recarregar preserva.
+	# Depois da migração o save gravado é do esquema vivo: recarregar preserva.
 	save2.salvar()
 	var save3 = _novo_save(CAMINHO_TESTE)
 	save3.carregar()
@@ -521,12 +523,14 @@ func _testar_combat_e_nivel() -> void:
 	assert_almost_equal(combat.vida_maxima, 12.0, "inimigo 1: vida base = 12")
 	assert_equal(combat.obter_recompensa(), 5, "inimigo 1: recompensa base = 5")
 
-	# A recompensa cresce exponencialmente (não linear): inimigo 10 -> 5*1.18^9 = 22
+	# A recompensa cresce exponencialmente (não linear), agora pela curva do
+	# mapa de zonas (AC-027): o inimigo 10 é o 5º do tier 2 da zona 0 ->
+	# 5 * 1.18^4 * 2.2^1 = 21.33 -> 21
 	combat.inimigo_numero = 9
 	combat.reiniciar_inimigo()
 	assert_equal(combat.inimigo_numero, 10, "reiniciar_inimigo avança o número do inimigo")
-	assert_equal(combat.obter_recompensa(), 22, "inimigo 10: recompensa exponencial = int(5*1.18^9) = 22")
-	assert_almost_equal(combat.vida_maxima, 28.295372, "inimigo 10: vida = 12*1.10^9")
+	assert_equal(combat.obter_recompensa(), 21, "inimigo 10: recompensa pela curva de zona = 21")
+	assert_almost_equal(combat.vida_maxima, 22.72458528, "inimigo 10: vida = 12*1.06^4*1.5 (zona 0, tier 2)")
 
 	# Teste B-03: nível retorna int
 	var nivel_100 = combat.calcular_nivel(100)

@@ -47,11 +47,15 @@ func _executar() -> void:
 	_verificar_hud()
 	_verificar_clique()
 	_verificar_cura()
+	_verificar_cura_limites()
 	_verificar_veneno()
+	_verificar_veneno_nao_atravessa()
 	_verificar_imunidade()
 	_verificar_punicao_cura()
 	_verificar_queda()
-	_verificar_save_v3()
+	_verificar_ataque_inimigo()
+	_verificar_persistencia_estilo()
+	_verificar_save_vivo()
 	_restaurar()
 
 	print("\n=== RESULTADO FINAL ===")
@@ -171,12 +175,19 @@ func _verificar_cura() -> void:
 	var vida_antes: float = _jogador.vida_atual
 	var ouro_antes: int = _economia.obter_ouro()
 	var leitura_antes: float = _adaptacao.nivel_de_leitura("cura")
+	# A PRIMEIRA cura da partida desbloqueia a conquista "Fôlego renovado", que
+	# PAGA ouro: o saldo líquido é o custo da cura menos o prêmio recebido.
+	var ja_desbloqueada: bool = AchievementManager.esta_desbloqueada("primeira_cura")
 
 	_hud.botao_cura.pressed.emit()
 
+	var premio: int = 0
+	if not ja_desbloqueada:
+		premio = AchievementCurves.recompensa_por_id("primeira_cura")
+
 	assert_true(_jogador.vida_atual > vida_antes, "curar() aumenta a vida do jogador")
-	assert_equal(ouro_antes - Onda2Curves.custo_cura(0), _economia.obter_ouro(),
-		"a cura desconta o custo em ouro")
+	assert_equal(ouro_antes - Onda2Curves.custo_cura(0) + premio, _economia.obter_ouro(),
+		"a cura desconta o custo em ouro (o prêmio da conquista entra no saldo)")
 	assert_true(_adaptacao.nivel_de_leitura("cura") > leitura_antes,
 		"a cura alimenta a leitura do eixo cura (registrar_cura chamado)")
 
@@ -199,8 +210,8 @@ func _verificar_veneno() -> void:
 	_hud.ataque_pressionado.emit()
 
 	assert_equal(1, _veneno.obter_stacks(), "o clique aplica 1 stack de veneno")
-	assert_true(_adaptacao.nivel_de_leitura("veneno") > leitura_antes,
-		"o veneno alimenta a leitura do eixo veneno (registrar_veneno chamado)")
+	assert_almost_equal(leitura_antes, _adaptacao.nivel_de_leitura("veneno"), 0.0001,
+		"o clique NÃO alimenta a leitura de veneno (a leitura vem do tick efetivo)")
 	assert_equal("VENENO NO INIMIGO: 1", _hud.label_stacks_veneno.text,
 		"a HUD mostra os stacks de veneno")
 
@@ -208,6 +219,8 @@ func _verificar_veneno() -> void:
 	_veneno.avancar_tempo(Onda2Curves.VENENO_INTERVALO_TICK)
 	assert_almost_equal(vida_antes - _veneno.obter_dano_por_stack(), _combate.vida_atual, 0.001,
 		"o tick de veneno causa dano determinístico (stacks * dano por stack)")
+	assert_true(_adaptacao.nivel_de_leitura("veneno") > leitura_antes,
+		"o tick de veneno alimenta a leitura do eixo veneno (dano efetivo)")
 
 # AC-2: com o Monólito Vítreo ativo, o veneno não causa dano e a HUD mostra o
 # selo de imunidade.
@@ -219,11 +232,14 @@ func _verificar_imunidade() -> void:
 	assert_true(_combate.eh_imune_veneno(), "o Combat fica imune a DoT com o Monólito")
 	assert_true(_hud.selo_imunidade.visible, "a HUD mostra o selo de imunidade")
 
+	var leitura_antes: float = _adaptacao.nivel_de_leitura("veneno")
 	_veneno.aplicar_stacks(2)
 	var vida_antes: float = _combate.vida_atual
 	_veneno.avancar_tempo(Onda2Curves.VENENO_INTERVALO_TICK)
 	assert_almost_equal(vida_antes, _combate.vida_atual, 0.001,
 		"o veneno NÃO causa dano durante a imunidade")
+	assert_almost_equal(leitura_antes, _adaptacao.nivel_de_leitura("veneno"), 0.0001,
+		"o tick bloqueado NÃO alimenta a leitura do eixo veneno")
 
 	_adaptacao.resetar_leitura()
 	assert_true(not _hud.selo_imunidade.visible, "o selo some quando a punição termina")
@@ -275,15 +291,96 @@ func _verificar_queda() -> void:
 		_economia.obter_nivel_ops(), _economia.obter_nivel_dano(), _economia.obter_nivel_auto()
 	], "não perde upgrades")
 
-# AC-8: o schema do save continua v3.
-func _verificar_save_v3() -> void:
+# A cura NÃO gasta ouro quando a vida já está cheia, e o cooldown EXPIRA: a
+# cura volta a ficar disponível depois de COOLDOWN_CURA segundos.
+func _verificar_cura_limites() -> void:
+	_main._cooldown_cura = 0.0
+	_jogador.reiniciar()
+	_economia.ganhar_ouro(1000)
+	var ouro_antes: int = _economia.obter_ouro()
+
+	_hud.botao_cura.pressed.emit()
+	assert_equal(ouro_antes, _economia.obter_ouro(),
+		"a cura com a vida cheia não gasta ouro")
+
+	_jogador.receber_dano(30.0)
+	var vida_antes: float = _jogador.vida_atual
+	_hud.botao_cura.pressed.emit()
+	assert_true(_jogador.vida_atual > vida_antes, "a cura aplica o efeito")
+	assert_true(_main._cooldown_cura > 0.0, "a cura entra em cooldown")
+
+	_main._processar_relogio_hud(Onda2Curves.COOLDOWN_CURA + 0.01)
+	assert_almost_equal(0.0, _main._cooldown_cura, 0.001, "o cooldown da cura expira")
+
+# O veneno NÃO atravessa para o próximo inimigo: a derrota limpa os stacks.
+func _verificar_veneno_nao_atravessa() -> void:
+	_veneno.limpar()
+	_veneno.aplicar_stacks(3)
+	assert_equal(3, _veneno.obter_stacks(), "os stacks de veneno foram empilhados")
+
+	_combate.vida_atual = 0.1
+	_hud.ataque_pressionado.emit()
+
+	assert_equal(0, _veneno.obter_stacks(),
+		"o veneno não atravessa para o próximo inimigo")
+
+# MEDIUM-03: uma pausa longa (app suspenso, lag) NÃO vira um burst de golpes.
+# O backlog do ataque do inimigo é limitado a UM intervalo: no máximo um golpe
+# por quadro. O jogador caído não recebe dano.
+func _verificar_ataque_inimigo() -> void:
+	_jogador.reiniciar()
+	var vida_maxima: float = _jogador.vida_maxima
+	var dano_esperado: float = Onda2Curves.dano_inimigo(_combate.inimigo_numero)
+
+	_main._processar_ataque_inimigo(Onda2Curves.CADENCIA_ATAQUE_INIMIGO * 10.0)
+	assert_almost_equal(vida_maxima - dano_esperado, _jogador.vida_atual, 0.001,
+		"um delta grande cobra exatamente UM golpe (backlog limitado)")
+
+	_jogador.receber_dano(1_000_000.0)
+	assert_true(_jogador.esta_caido(), "o jogador está caído")
+	var vida_caido: float = _jogador.vida_atual
+	_main._processar_ataque_inimigo(Onda2Curves.CADENCIA_ATAQUE_INIMIGO * 5.0)
+	assert_almost_equal(vida_caido, _jogador.vida_atual, 0.001,
+		"o jogador caído não recebe dano do inimigo")
+	_jogador.avancar_tempo(Onda2Curves.TEMPO_RENASCIMENTO + 0.1)
+
+# HIGH-01: os níveis dos upgrades de estilo (cura e veneno) são PERSISTIDOS no
+# schema v4. Antes eles eram campos do Main e se perdiam a cada reinício: o
+# ouro gasto no upgrade sumia sem aviso.
+func _verificar_persistencia_estilo() -> void:
 	_main._salvar_estado()
 	var save2 = load("res://scripts/autoload/SaveSystem.gd").new()
 	save2.caminho_save = CAMINHO_TESTE
 	save2.carregar()
-	assert_equal(3, save2.save_version, "o save continua no schema v3")
-	assert_equal(3, load("res://scripts/core/SaveIntegrity.gd").VERSAO_ATUAL,
-		"SaveIntegrity continua na versão 3")
+	assert_equal(save2.nivel_veneno, _main._nivel_veneno,
+		"o nível de veneno sobrevive ao round-trip do save")
+	assert_equal(save2.nivel_cura, _main._nivel_cura,
+		"o nível de cura sobrevive ao round-trip do save")
+	save2.free()
+
+	# O Main aplica os níveis salvos no Jogador e no Veneno.
+	_save.nivel_cura = 2
+	_save.nivel_veneno = 3
+	_main._aplicar_niveis_de_estilo()
+	assert_almost_equal(Onda2Curves.vida_maxima_jogador(2), _jogador.vida_maxima, 0.001,
+		"o nível de cura salvo define a vida máxima do jogador")
+	assert_almost_equal(Onda2Curves.veneno_por_stack(3), _veneno.obter_dano_por_stack(), 0.001,
+		"o nível de veneno salvo define o dano por stack do veneno")
+
+# AC-8: o schema do save continua íntegro e no esquema vivo (v4).
+#
+# A asserção usa VERSAO_ATUAL em vez de um literal: o número da versão muda
+# quando o schema evolui, e um literal congelado quebraria o teste sem que
+# nada estivesse errado. O que NÃO pode mudar é o save gravado estar no
+# esquema vivo e a leitura devolver o progresso.
+func _verificar_save_vivo() -> void:
+	_main._salvar_estado()
+	var save2 = load("res://scripts/autoload/SaveSystem.gd").new()
+	save2.caminho_save = CAMINHO_TESTE
+	save2.carregar()
+	var versao_atual: int = load("res://scripts/core/SaveIntegrity.gd").VERSAO_ATUAL
+	assert_equal(save2.save_version, versao_atual, "o save continua no schema vivo")
+	assert_true(versao_atual >= 4, "SaveIntegrity está na versão 4 ou superior")
 	assert_true(save2.inimigo_numero >= 1, "o progresso do inimigo continua salvo")
 	save2.free()
 
@@ -291,8 +388,10 @@ func _verificar_save_v3() -> void:
 # Asserções
 # -----------------------------------------------------------------------------
 
-func assert_equal(obtido, esperado, mensagem: String) -> void:
-	if obtido == esperado:
+# Os chamadores passam (esperado, obtido) — a ordem dos nomes segue a leitura
+# natural da frase, e a mensagem de falha mostra os rótulos no lugar certo.
+func assert_equal(esperado, obtido, mensagem: String) -> void:
+	if esperado == obtido:
 		testes_passaram += 1
 		print("  [OK] %s" % mensagem)
 	else:

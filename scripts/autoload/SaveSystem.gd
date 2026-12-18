@@ -52,6 +52,17 @@ var caminho_save: String:
 # v3: + inimigo_numero (HIGH-03) e floats quantizados ANTES de gravar e ANTES
 #     de assinar (CRIT-01 — o round-trip do JSON quebrava o HMAC de ~0,8% dos
 #     saves legítimos).
+# v4: + nivel_cura e nivel_veneno (upgrades de estilo da Onda 2), + almas_totais
+#     e prestigios (prestígio) e + os dois painéis gerenciais: missoes e
+#     conquistas (dicionários, assinados pela serialização canônica).
+# v5: + zona (a zona atual do mapa de zonas, índice 0-based).
+#
+# REGRA DE OURO DA ZONA: o número do inimigo (inimigo_numero) é a verdade da
+# progressão e a zona é SEMPRE derivada dele (ZoneCurves.zona_do_indice), em
+# qualquer versão do save — inclusive quando o arquivo traz o campo "zona".
+# O valor persistido é um espelho legível do save (e a base do "Mapa de
+# Atalho" do design): quando diverge do derivado, o DERIVADO vence e o jogador
+# é avisado pelo sinal `aviso_save` — o load nunca quebra por causa da zona.
 const SaveIntegrity := preload("res://scripts/core/SaveIntegrity.gd")
 
 # --- Limites de sanidade (rangos máximos plausíveis) ---
@@ -69,11 +80,18 @@ const MAX_LEITURA := 1.0                  # medidores de leitura vão de 0.0 a 1
 const MAX_OLHO := 100.0                   # Olho de Adaptação vai de 0 a 100
 const MAX_COOLDOWN := 3_600.0             # 1 hora de cooldown (segundos)
 const MAX_INIMIGO_NUMERO := 100_000        # número do inimigo (curvas exponenciais)
+const MAX_ALMAS := 1_000_000              # almas permanentes (prestígio)
+const MAX_PRESTIGIOS := 100_000           # número de prestígios realizados
 
 # Tamanho máximo aceito para o arquivo de save (64 KiB). O save real ocupa
 # menos de 1 KiB; o limite impede que um arquivo gigante ou malicioso trave o
 # carregamento ao ser lido inteiro na memória.
 const TAMANHO_MAX_ARQUIVO := 65_536
+
+# Tamanho máximo de CADA painel gerencial (missões/conquistas) já autenticado.
+# O conteúdo é validado pelos próprios gerenciadores; este limite existe para
+# que um payload enorme não ocupe memória desnecessariamente.
+const TAMANHO_MAX_PAYLOAD := 16_384
 
 # Comprimento esperado de um HMAC-SHA256 em hexadecimal.
 const TAMANHO_HMAC_HEX := 64
@@ -89,6 +107,18 @@ const EIXOS_VALIDOS := ["dps", "cura", "veneno"]
 # valor autenticado precisa ser ajustado na carga. A HUD usa este sinal para
 # avisar o jogador em vez de truncar o progresso dele em silêncio.
 signal aviso_save(mensagem: String)
+
+# Intervalo do autosave (brief §3.14: o jogo precisa se salvar sozinho).
+#
+# 30 segundos é o equilíbrio entre segurança (perder no máximo meio minuto de
+# progresso) e custo de escrita (o save é assinado por HMAC a cada gravação).
+const INTERVALO_AUTOSAVE_S: float = 30.0
+
+# Sinal emitido quando o autosave dispara.
+#
+# O SaveSystem não conhece o estado VIVO do jogo — quem o conhece é o Main.
+# Ele só avisa "é hora de salvar" e o Main junta o estado e chama salvar().
+signal autosave_demandado()
 
 # Último aviso emitido sobre o save. O autoload carrega o arquivo no seu
 # `_ready()`, ou seja ANTES da cena (e da HUD) existir: quem chega depois só
@@ -137,9 +167,60 @@ var cooldown_troca: float = 0.0
 # inimigo #1 e as recompensas voltavam ao piso).
 var inimigo_numero: int = 1
 
+# --- Onda 2: níveis dos upgrades de estilo (cura e veneno) ---
+#
+# Persistidos junto com o resto do save: a vida máxima do jogador é derivada do
+# nível de cura, então perder esse número faria a vida voltar ao piso sem
+# qualquer aviso ao jogador.
+var nivel_cura: int = 0
+var nivel_veneno: int = 0
+
+# --- Prestígio e progressão permanente (brief §3.10 / §9.4) ---
+#
+# almas_totais é o saldo permanente que multiplica a produção; prestigios é o
+# contador de vezes que o jogador reiniciou a corrida.
+var almas_totais: int = 0
+var prestigios: int = 0
+
+# --- Painéis gerenciais (missões e conquistas) ---
+#
+# Guardam o payload que o MissionManager e o AchievementManager gravam em
+# `to_dict()`. O SaveSystem NÃO interpreta o conteúdo: ele apenas o persiste e
+# o assina — a validação de cada campo é do gerenciador dono do painel.
+var missoes: Dictionary = {}
+var conquistas: Dictionary = {}
+
+# --- Zona atual do mapa de zonas (schema v5) ---
+#
+# Índice 0-based da zona em que o jogador está (ver ZoneCurves.ZONAS).
+#
+# A zona é um ESPELHO legível do save: a verdade da progressão é o número do
+# inimigo, e a zona é sempre derivada dele no carregamento (ver
+# _aplicar_zona). O valor persistido existe para preparar o "Mapa de Atalho"
+# (troca de zona manual) do design.
+var zona: int = 0
+
 # Carrega o save automaticamente quando o singleton é instanciado pelo Godot
 func _ready() -> void:
 	carregar()
+	_iniciar_autosave()
+
+# Liga o relógio do autosave (brief §3.14).
+#
+# O timer vive no autoload para não depender da cena: mesmo que a cena principal
+# seja recriada, o autosave continua. Quem reage ao sinal é o Main, que sabe
+# qual é o estado atual do jogo.
+func _iniciar_autosave() -> void:
+	var timer := Timer.new()
+	timer.name = "TimerAutosave"
+	timer.wait_time = INTERVALO_AUTOSAVE_S
+	timer.autostart = true
+	timer.timeout.connect(_emitir_autosave)
+	add_child(timer)
+
+
+func _emitir_autosave() -> void:
+	autosave_demandado.emit()
 
 # ==============================================================================
 # GRAVAÇÃO
@@ -227,6 +308,13 @@ func _dados_atuais() -> Dictionary:
 		"eixo_alvo": eixo_alvo,
 		"cooldown_troca": SaveIntegrity.quantizar(cooldown_troca),
 		"inimigo_numero": inimigo_numero,
+		"nivel_cura": nivel_cura,
+		"nivel_veneno": nivel_veneno,
+		"almas_totais": almas_totais,
+		"prestigios": prestigios,
+		"missoes": missoes.duplicate(true),
+		"conquistas": conquistas.duplicate(true),
+		"zona": zona,
 		"save_version": save_version
 	}
 
@@ -308,12 +396,15 @@ func _estado_carregado(dados: Dictionary) -> Dictionary:
 		return estado
 
 	if versao < SaveIntegrity.VERSAO_ATUAL:
-		# v1/v2 -> v3: os campos novos já chegaram com default seguro na leitura
-		# bruta (leitura zerada, olho zerado, sem eixo alvo, auto-ataque no nível
-		# 0, inimigo no número 1). O dano_clique deixa de ser int e passa a ser
+		# v1/v2/v3/v4 -> v5: os campos novos já chegaram com default seguro na
+		# leitura bruta (leitura zerada, olho zerado, sem eixo alvo, auto-ataque
+		# no nível 0, inimigo no número 1, níveis de estilo e prestígio em 0,
+		# painéis vazios, zona 0). O dano_clique deixa de ser int e passa a ser
 		# float — a leitura por _ler_bruto_float já converte sem perda.
 		push_warning("SaveSystem: save migrado da versão %d para %d" % [versao, SaveIntegrity.VERSAO_ATUAL])
-	return _aplicar_sanidade(bruto)
+	# O campo "zona" só existe a partir do v5: um save anterior não tem o
+	# espelho legível, e a ausência não conta como divergência.
+	return _aplicar_sanidade(bruto, dados.has("zona"))
 
 # Procura o save na pasta do projeto que rodava SEM config/name.
 #
@@ -350,6 +441,13 @@ func _aplicar_estado(estado: Dictionary) -> void:
 	eixo_alvo = String(estado["eixo_alvo"])
 	cooldown_troca = float(estado["cooldown_troca"])
 	inimigo_numero = int(estado["inimigo_numero"])
+	nivel_cura = int(estado["nivel_cura"])
+	nivel_veneno = int(estado["nivel_veneno"])
+	almas_totais = int(estado["almas_totais"])
+	prestigios = int(estado["prestigios"])
+	missoes = estado["missoes"].duplicate(true)
+	conquistas = estado["conquistas"].duplicate(true)
+	zona = int(estado["zona"])
 	save_version = SaveIntegrity.VERSAO_ATUAL
 	hmac = _calcular_hmac()
 
@@ -432,8 +530,20 @@ func _ler_bruto(dados: Dictionary) -> Dictionary:
 		"cooldown_troca": _ler_bruto_float(dados, "cooldown_troca", 0.0),
 		# HIGH-03: ausente nos saves v1/v2 — o default seguro é o inimigo #1.
 		"inimigo_numero": _ler_bruto_int(dados, "inimigo_numero", 1),
-		# A versão faz parte da mensagem do HMAC em TODOS os esquemas (v1, v2 e
-		# v3). Sem esta chave no dicionário bruto, o cálculo do HMAC acessaria
+		# Ausentes nos saves v1/v2/v3 — o default seguro é nível 0 de estilo.
+		"nivel_cura": _ler_bruto_int(dados, "nivel_cura", 0),
+		"nivel_veneno": _ler_bruto_int(dados, "nivel_veneno", 0),
+		# Ausentes nos saves v1/v2/v3 — o default seguro é zero prestígio.
+		"almas_totais": _ler_bruto_int(dados, "almas_totais", 0),
+		"prestigios": _ler_bruto_int(dados, "prestigios", 0),
+		# Painéis gerenciais: ausentes nos saves v1/v2/v3 (painel vazio).
+		"missoes": _ler_bruto_dict(dados, "missoes"),
+		"conquistas": _ler_bruto_dict(dados, "conquistas"),
+		# Zona do mapa: ausente nos saves v1/v2/v3/v4 — o default seguro é a
+		# primeira zona (e a zona final é sempre a DERIVADA do inimigo_numero).
+		"zona": _ler_bruto_int(dados, "zona", 0),
+		# A versão faz parte da mensagem do HMAC em TODOS os esquemas (v1, v2, v3
+		# e v4). Sem esta chave no dicionário bruto, o cálculo do HMAC acessaria
 		# uma chave inexistente: o save legítimo era rejeitado por falha de
 		# integridade e o progresso voltava ao padrão.
 		"save_version": _ler_bruto_int(dados, "save_version", 0)
@@ -446,9 +556,10 @@ func _ler_bruto(dados: Dictionary) -> Dictionary:
 # depende da versão gravada — rebaixar o save_version para 1 apenas troca o
 # esquema de conferência, nunca a dispensa.
 #
-# O esquema v3 confere o HMAC sobre os valores QUANTIZADOS: é assim que o
-# arquivo foi gravado, e é por isso que o round-trip do JSON não invalida o
-# hash de um save legítimo (CRIT-01).
+# O esquema vivo (v5) confere o HMAC sobre os valores QUANTIZADOS e com os
+# painéis serializados de forma canônica: é assim que o arquivo foi gravado,
+# e é por isso que o round-trip do JSON (int -> float) não invalida o hash de
+# um save legítimo (CRIT-01).
 func _verificar_integridade(bruto: Dictionary, versao: int, hmac_carregado: String) -> bool:
 	if not _hmac_bem_formado(hmac_carregado):
 		push_warning("SaveSystem: HMAC ausente ou malformado — save não íntegro (degrade graceful).")
@@ -457,6 +568,16 @@ func _verificar_integridade(bruto: Dictionary, versao: int, hmac_carregado: Stri
 	var hmac_esperado: String = ""
 	match versao:
 		SaveIntegrity.VERSAO_ATUAL:
+			# Esquema v5 (vivo): 23 campos — os 22 do v4 mais a zona.
+			hmac_esperado = SaveIntegrity.calcular_hmac_v5(SaveIntegrity.quantizar_bruto(bruto))
+		SaveIntegrity.VERSAO_LEGADA_4:
+			# Esquema v4 (congelado): 22 campos, floats quantizados e os dois
+			# painéis gerenciais em serialização canônica — usado só para
+			# verificar saves v4 durante a migração.
+			hmac_esperado = SaveIntegrity.calcular_hmac_v4(SaveIntegrity.quantizar_bruto(bruto))
+		SaveIntegrity.VERSAO_LEGADA_3:
+			# Esquema v3 (congelado): 16 campos, floats quantizados e a chave da
+			# semente v3 — usado só para verificar saves v3 durante a migração.
 			hmac_esperado = SaveIntegrity.calcular_hmac_v3(SaveIntegrity.quantizar_bruto(bruto))
 		SaveIntegrity.VERSAO_LEGADA_2:
 			# Esquema v2 (congelado): 15 campos, floats crus, chave da semente v2.
@@ -491,7 +612,14 @@ func _estado_padrao() -> Dictionary:
 		"olho_adaptacao": 0.0,
 		"eixo_alvo": "",
 		"cooldown_troca": 0.0,
-		"inimigo_numero": 1
+		"inimigo_numero": 1,
+		"nivel_cura": 0,
+		"nivel_veneno": 0,
+		"almas_totais": 0,
+		"prestigios": 0,
+		"missoes": {},
+		"conquistas": {},
+		"zona": 0
 	}
 
 # Aplica a validação de sanidade sobre os valores brutos já verificados.
@@ -501,7 +629,11 @@ func _estado_padrao() -> Dictionary:
 #
 # Os tetos de ouro e nível vêm de BalanceCurves — os mesmos do limite em memória
 # do EconomyManager — para que um save honesto nunca seja truncado sem aviso.
-func _aplicar_sanidade(bruto: Dictionary) -> Dictionary:
+#
+# `zona_persistida` diz se o ARQUIVO trazia o campo "zona": um save v4 (ou
+# anterior) não tem o campo, e a ausência não é divergência — é só a falta do
+# espelho legível, que a derivação preenche.
+func _aplicar_sanidade(bruto: Dictionary, zona_persistida: bool = false) -> Dictionary:
 	var estado: Dictionary = bruto.duplicate()
 
 	estado["ouro"] = _limitar_int(int(bruto["ouro"]), 0, BalanceCurves.OURO_MAXIMO, "ouro")
@@ -513,6 +645,13 @@ func _aplicar_sanidade(bruto: Dictionary) -> Dictionary:
 	estado["nivel_dano"] = _limitar_int(int(bruto["nivel_dano"]), 0, MAX_NIVEL_UPGRADE, "nivel_dano")
 	estado["nivel_auto"] = _limitar_int(int(bruto["nivel_auto"]), 0, MAX_NIVEL_UPGRADE, "nivel_auto")
 	estado["inimigo_numero"] = _limitar_int(int(bruto["inimigo_numero"]), 1, MAX_INIMIGO_NUMERO, "inimigo_numero")
+	estado["nivel_cura"] = _limitar_int(int(bruto["nivel_cura"]), 0, MAX_NIVEL_UPGRADE, "nivel_cura")
+	estado["nivel_veneno"] = _limitar_int(int(bruto["nivel_veneno"]), 0, MAX_NIVEL_UPGRADE, "nivel_veneno")
+	estado["almas_totais"] = _limitar_int(int(bruto["almas_totais"]), 0, MAX_ALMAS, "almas_totais")
+	estado["prestigios"] = _limitar_int(int(bruto["prestigios"]), 0, MAX_PRESTIGIOS, "prestigios")
+	# Zona do mapa: a faixa válida é a lista de zonas do ZoneCurves (a fonte
+	# da verdade do mapa). Um valor corrompido é corrigido e o jogador avisa.
+	estado["zona"] = _limitar_int(int(bruto["zona"]), 0, _max_zona(), "zona")
 	estado["leitura_dps"] = _limitar_float(float(bruto["leitura_dps"]), 0.0, MAX_LEITURA, "leitura_dps")
 	estado["leitura_cura"] = _limitar_float(float(bruto["leitura_cura"]), 0.0, MAX_LEITURA, "leitura_cura")
 	estado["leitura_veneno"] = _limitar_float(float(bruto["leitura_veneno"]), 0.0, MAX_LEITURA, "leitura_veneno")
@@ -522,6 +661,16 @@ func _aplicar_sanidade(bruto: Dictionary) -> Dictionary:
 	# Eixo inválido (fora da lista de eixos táticos) é descartado.
 	var eixo: String = String(bruto["eixo_alvo"])
 	estado["eixo_alvo"] = eixo if EIXOS_VALIDOS.has(eixo) else ""
+
+	# Painéis gerenciais: o conteúdo é validado pelo gerenciador dono dele
+	# (MissionManager / AchievementManager); aqui só se descarta um payload
+	# enorme — o HMAC já provou que o conteúdo é o que o jogo gravou.
+	estado["missoes"] = _validar_payload(bruto["missoes"], "missoes")
+	estado["conquistas"] = _validar_payload(bruto["conquistas"], "conquistas")
+
+	# ZONA (regra de ouro): a zona final é sempre a DERIVADA do número do
+	# inimigo — ver _aplicar_zona.
+	_aplicar_zona(estado, zona_persistida)
 
 	# QUANTIZAÇÃO (CRIT-01): o valor em memória passa a ser EXATAMENTE o valor
 	# gravado no arquivo. Sem isso, o HMAC recalculado em memória poderia não
@@ -536,6 +685,36 @@ func _aplicar_sanidade(bruto: Dictionary) -> Dictionary:
 		_avisar("O relógio do save estava no futuro e foi ajustado para agora.")
 		push_warning("SaveSystem: timestamp_saida está no futuro, corrigido para o tempo atual (%d)" % tempo_atual)
 	return estado
+
+# Aplica a REGRA DE OURO da zona sobre o estado já saneado.
+#
+# A verdade da progressão é o NÚMERO DO INIMIGO: a zona é sempre derivada dele
+# (ZoneCurves.zona_do_indice), em qualquer versão do save — inclusive quando o
+# arquivo traz o campo "zona".
+#
+# O valor persistido é um espelho legível do save (e a base do "Mapa de
+# Atalho" do design). Quando ele diverge do derivado, o DERIVADO vence e o
+# jogador é avisado pelo sinal `aviso_save`: o load não quebra e o jogo não
+# trava.
+#
+# `zona_persistida` é false quando o arquivo NÃO tem o campo "zona" (saves
+# v1..v4): a ausência não é divergência, é só a falta do espelho — por isso a
+# migração de um save v4 não avisa o jogador.
+func _aplicar_zona(estado: Dictionary, zona_persistida: bool) -> void:
+	var derivada: int = ZoneCurves.zona_do_indice(int(estado["inimigo_numero"]))
+	if zona_persistida and int(estado["zona"]) != derivada:
+		_avisar("A zona do save (%d) não corresponde ao progresso (zona %d) e foi ajustada." % [
+			int(estado["zona"]), derivada])
+		push_warning("SaveSystem: 'zona' divergente (%d) corrigida para %d." % [
+			int(estado["zona"]), derivada])
+	estado["zona"] = derivada
+
+# Índice da última zona do mapa.
+#
+# O ZoneCurves é a fonte da verdade do mapa: o save nunca pode apontar para
+# uma zona que não existe (e o número de zonas não é repetido aqui).
+func _max_zona() -> int:
+	return ZoneCurves.ZONAS.size() - 1
 
 # Limita um inteiro à faixa permitida e avisa o jogador quando o valor mudar.
 #
@@ -555,6 +734,21 @@ func _limitar_float(valor: float, minimo: float, maximo: float, campo: String) -
 		_avisar("Valor de '%s' ajustado no save: %s -> %s." % [campo, str(valor), str(limitado)])
 		push_warning("SaveSystem: '%s' fora da faixa permitida (%s) corrigido para %s." % [campo, str(valor), str(limitado)])
 	return limitado
+
+# Valida um painel gerencial já autenticado pelo HMAC.
+#
+# O CONTEÚDO é do gerenciador dono do painel (MissionManager / AchievementManager
+# conhecem o formato de cada campo); aqui só se descarta um payload enorme —
+# o HMAC já provou que o conteúdo é o que o jogo gravou.
+func _validar_payload(valor: Variant, campo: String) -> Dictionary:
+	if typeof(valor) != TYPE_DICTIONARY:
+		return {}
+	var payload: Dictionary = valor
+	if SaveIntegrity.canonicalizar(payload).length() > TAMANHO_MAX_PAYLOAD:
+		_avisar("O painel de '%s' era grande demais e foi reiniciado." % campo)
+		push_warning("SaveSystem: payload '%s' acima do limite (%d) e foi descartado." % [campo, TAMANHO_MAX_PAYLOAD])
+		return {}
+	return payload.duplicate(true)
 
 # Verifica se o texto tem o formato de um HMAC-SHA256 em hexadecimal.
 func _hmac_bem_formado(valor: String) -> bool:
@@ -581,7 +775,12 @@ func resetar() -> void:
 	ouro = 0
 	nivel = 1
 	ouro_por_segundo = BalanceCurves.OPS_BASE
-	timestamp_saida = 0
+	# O timestamp de saída é AGORA, e não zero: o OfflineReward lê timestamp 0
+	# como "24 h offline" e devolveria uma recompensa de ~69 120 de ouro no
+	# próximo boot de um save recém-resetado. É o mesmo defeito que a
+	# auditoria corrigiu em carregar() (que grava o tempo atual quando não há
+	# save nenhum) — o reset precisa deixar o estado coerente com ele.
+	timestamp_saida = Time.get_unix_time_from_system()
 	# B-01 / B-04
 	dano_clique = BalanceCurves.DANO_BASE
 	nivel_ops = 0
@@ -596,6 +795,17 @@ func resetar() -> void:
 	cooldown_troca = 0.0
 	# HIGH-03: o jogo volta para o primeiro inimigo
 	inimigo_numero = 1
+	# Onda 2: os upgrades de estilo voltam ao nível 0
+	nivel_cura = 0
+	nivel_veneno = 0
+	# Prestígio: o reset apaga a corrida E a progressão permanente
+	almas_totais = 0
+	prestigios = 0
+	# Painéis gerenciais: missões e conquistas voltam ao estado inicial
+	missoes = {}
+	conquistas = {}
+	# Zona do mapa: o reset volta para a primeira zona
+	zona = 0
 	# B-07
 	save_version = SaveIntegrity.VERSAO_ATUAL
 	# B-09
@@ -637,6 +847,19 @@ func _ler_bruto_float(dados: Dictionary, chave: String, padrao: float) -> float:
 		return padrao
 	return valor
 
+# Lê um campo de DICIONÁRIO validando APENAS o tipo (sem clamp).
+#
+# O conteúdo do painel é validado pelo gerenciador dono dele (MissionManager /
+# AchievementManager); aqui só se garante que o valor é um dicionário, para
+# que a serialização canônica do HMAC não receba um tipo inesperado.
+func _ler_bruto_dict(dados: Dictionary, chave: String) -> Dictionary:
+	if not dados.has(chave):
+		return {}
+	var bruto = dados[chave]
+	if typeof(bruto) != TYPE_DICTIONARY:
+		return {}
+	return bruto.duplicate(true)
+
 # Caminho do arquivo temporário usado na escrita atômica.
 func _caminho_temp() -> String:
 	return caminho_save + ".tmp"
@@ -651,12 +874,29 @@ func _remover(caminho: String) -> void:
 	if dir and FileAccess.file_exists(caminho):
 		dir.remove(caminho)
 
-# Calcula o HMAC-SHA256 sobre o estado atual persistido (esquema v3).
+# Calcula o HMAC-SHA256 sobre o estado atual persistido.
 #
-# A chave, a semente e a ordem dos campos vivem em SaveIntegrity — lá os
-# esquemas legados ficam congelados, cada um com a sua chave.
+# A função é escolhida pela VERSÃO gravada em save_version: o esquema vivo
+# (v5) tem a sua semente e a sua ordem de campos; os esquemas legados (v4,
+# v3, v2, v1) ficam congelados em SaveIntegrity, cada um com a sua chave.
+#
+# A chave, a semente e a ordem dos campos vivem em SaveIntegrity.
 func _calcular_hmac() -> String:
-	return SaveIntegrity.calcular_hmac_v3(_dados_atuais())
+	var dados: Dictionary = _dados_atuais()
+	match save_version:
+		SaveIntegrity.VERSAO_ATUAL:
+			return SaveIntegrity.calcular_hmac_v5(dados)
+		SaveIntegrity.VERSAO_LEGADA_4:
+			return SaveIntegrity.calcular_hmac_v4(dados)
+		SaveIntegrity.VERSAO_LEGADA_3:
+			return SaveIntegrity.calcular_hmac_v3(dados)
+		SaveIntegrity.VERSAO_LEGADA_2:
+			return SaveIntegrity.calcular_hmac_v2(dados)
+		SaveIntegrity.VERSAO_LEGADA_1:
+			return SaveIntegrity.calcular_hmac_v1(dados)
+		_:
+			push_error("SaveSystem: versão de save desconhecida (%d) — HMAC não calculado." % save_version)
+			return ""
 
 # Normaliza o caminho do save: ele precisa ficar dentro da pasta de dados do
 # usuário (user://).
