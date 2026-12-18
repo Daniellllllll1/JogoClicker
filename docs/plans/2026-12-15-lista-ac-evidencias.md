@@ -81,12 +81,12 @@ Esta lista tem **18 AC globais** (AC-001..AC-018) + uma tabela de AC de Fase 2 (
 - **Priority:** Required
 - **Status:** ✅
 
-### AC-007: Save v1 legado migra para v2 sem perder progresso
-- **Scenario:** `save.json` com `save_version = 1`, HMAC v1 válido (esquema real de 8 campos).
+### AC-007: Saves legados (v1/v2/v3) migram para v4 sem perder progresso
+- **Scenario:** `save.json` com `save_version = 1`, HMAC v1 válido (esquema real de 8 campos) — e, nas mesmas condições, um save v2 e um save v3.
 - **Action:** O jogo carrega o save.
-- **Expected:** O progresso é migrado, o HMAC v2 é recalculado e gravado, e o save passa a v2.
-- **Must not:** O HMAC v1 **não pode** ser aceito como v2 (nem o contrário) — rebaixar `save_version` para 1 **não** desliga a verificação.
-- **Verification:** `TestePersistencia.gd` testes 2, 3 e 7. O HMAC v1 de referência é **congelado** no teste como `56e145d2067c81ef6ee61a3205ec670bff19c909c67d61197c0bc9723993b42b` (calculado com o módulo `hmac` do Python sobre o esquema v1 extraído do `git show ec2f2b6:scripts/autoload/SaveSystem.gd`).
+- **Expected:** O progresso é migrado, o HMAC da versão corrente (v4) é recalculado e gravado, e o save passa a v4. Cada esquema legado é verificado com a **própria** chave e a **própria** ordem de campos.
+- **Must not:** O HMAC v1 **não pode** ser aceito como v4 (nem o contrário) — rebaixar `save_version` **não** desliga a verificação.
+- **Verification:** `TestePersistencia.gd` testes 2, 3 e 7 (v1→v2) · `TestePersistenciaV3.gd` (v2→v3, HMAC v3 congelado) · `TestePersistenciaV4.gd` (v3→v4 e round-trip do v4). O HMAC v1 de referência é **congelado** no teste como `56e145d2067c81ef6ee61a3205ec670bff19c909c67d61197c0bc9723993b42b` (calculado com o módulo `hmac` do Python sobre o esquema v1 extraído do `git show ec2f2b6:scripts/autoload/SaveSystem.gd`).
 - **Priority:** Required
 - **Status:** ✅
 
@@ -205,18 +205,23 @@ Esta lista tem **18 AC globais** (AC-001..AC-018) + uma tabela de AC de Fase 2 (
 
 > Conforme o brief: **"Escopo é lei. Se algo não couber, liste como 'Fase 2' em vez de entregar pela metade."**
 > A lista abaixo é o **escopo declarado como Fase 2** — não é omissão silenciosa.
+>
+> **Atualizado em 2026-12-18:** o evento de bônus 2×, o chefe final, a progressão
+> entre zonas, a cena do mini-chefe, a medição de 60 FPS e a **build de PC
+> exportável** saíram de "Fase 2" — foram implementados e verificados.
 
-| AC | Comportamento | Sistema | Fase | Verificação prevista |
-|----|----------------|---------|------|---------------------|
-| AC-019 | Evento de tempo limitado com bônus 2× na produção | `EventManager.gd` | **Implementado** — falta teste automatizado | `TesteEventos.gd` |
-| AC-020 | Missões com objetivo e recompensa | `MissionManager.gd` | ⏳ Fase 2 | `TesteMissoes.gd` |
-| AC-021 | Streak de sessões diárias | `MissionManager.gd` | ⏳ Fase 2 | `TesteMissoes.gd` |
-| AC-022 | Mini-chefes invocados pela punição ativa | `EnemyVariant` + cena do mini-boss | 🟡 A **variante** (modificadores/immunidades) existe; a **cena** do mini-chefe não | Teste de integração de cena |
-| AC-023 | Chefe final "O Arquivista de Cicatrizes" com 3 fases | `Boss.gd` | ⏳ Fase 2 | `TesteChefe.gd` |
-| AC-024 | Prestígio que reseta a progressão e reinicia a leitura | `PrestigeManager.gd` | ⏳ Fase 2 | `TestePrestigio.gd` |
-| AC-025 | Conquistas desbloqueáveis | `AchievementManager.gd` | ⏳ Fase 2 | `TesteConquistas.gd` |
-| AC-026 | 60 FPS estáveis no loop principal | `Main.gd` | 🟡 O loop é leve (sem alocação por frame no hot path), mas **não há medição** | Perfil de performance + medição de FPS |
-| AC-027 | Progressão entre zonas (mapa de tiers) | `EventManager` / mapa de mundo | ⏳ Fase 2 | Teste de progressão |
+| AC | Comportamento | Sistema | Fase | Verificação |
+|----|----------------|---------|------|-------------|
+| AC-019 | Evento de tempo limitado com bônus 2× na produção | `EventManager.gd` | ✅ **Entregue** — o evento abre a janela, multiplica a produção **e** o dano do clique em 2×, termina no prazo e dois eventos simultâneos **não** se multiplicam entre si | `TesteEventos.gd` 41/41 |
+| AC-020 | Missões com objetivo e recompensa | `MissionManager.gd` | ✅ **Entregue** — painel de 3 missões sorteado por semente, progresso por evento, recompensa em ouro, painel redesenhado na HUD | `TesteMissoes.gd` 53/53 · `TesteIntegracaoPrestige.gd` |
+| AC-021 | Streak de sessões diárias | `MissionManager.gd` | ✅ **Entregue** — sequência de missões concluídas, bônus de até 2×, exibido na HUD (`SEQUÊNCIA: n`) e persistido no schema v4 | `TesteMissoes.gd` 53/53 · `TestePersistenciaV4.gd` |
+| AC-022 | Mini-chefes invocados pela punição ativa | `EnemyVariant` + `MiniBoss.gd` | ✅ **Entregue** — a cena do mini-chefe (`scenes/MiniBoss.tscn`) abre com o selo do eixo punido, fecha ao ser derrotada e o auto-ataque fica imune à punição de DPS | `TesteIntegracaoMiniBoss.gd` 37/37 (cena) · `TesteAdaptacao.gd` 198/198 |
+| AC-023 | Chefe final "O Arquivista de Cicatrizes" com 3 fases | `Boss.gd` + `BossCurves` | ✅ **Entregue** — 3 fases com armadura própria, alternância do eixo mirado, telegrafo antes da punição e gatilho no **primeiro inimigo da última zona** (índice 46) | `TesteChefe.gd` 37/37 · `TesteIntegracaoMiniBoss.gd` 37/37 (cena) |
+| AC-024 | Prestígio que reseta a progressão e reinicia a leitura | `Prestige.gd` + `PrestigeManager` | ✅ **Entregue** — nível mínimo 10, Almas por raiz quadrada do ouro total, multiplicador permanente de +5%/Alma, reset da corrida **e** da leitura do chefe (brief §3.10), missões da corrida reiniciadas, botão na HUD | `TestePrestige.gd` 37/37 · `TesteIntegracaoPrestige.gd` · `TestePersistenciaV4.gd` |
+| AC-025 | Conquistas desbloqueáveis | `AchievementManager.gd` | ✅ **Entregue** — 20 conquistas no catálogo, desbloqueio por evento, recompensa em ouro pela própria fonte (`AchievementCurves.recompensa_por_id`), lista na HUD, persistidas no schema v4 | `TesteConquistas.gd` 47/47 · `TesteIntegracaoOnda2.gd` 54/54 · `TestePersistenciaV4.gd` |
+| AC-026 | 60 FPS estáveis no loop principal | `Main.gd` | ✅ **Entregue e medido** — 3 600 quadros do loop principal com auto-ataque ligado: quadro médio **6,96 ms** (pior 39,58 ms), `Performance.TIME_PROCESS` média 0,83 ms, loop do Main 0,04 ms/quadro | `TestePerformance.gd` 5/5 (cena) |
+| AC-027 | Progressão entre zonas (mapa de tiers) | `ZoneCurves` + `ZoneManager` | ✅ **Entregue** — 4 zonas × 3 tiers × 5 inimigos (60 mapeados) com **cauda contínua** na última zona; bônus de dano e de ouro por zona no combate e na recompensa; a zona é **derivada do índice do inimigo** (fonte única de verdade, não pode dessincronizar do save) | `TesteZonas.gd` 1162/1162 · `TestePersistenciaV5.gd` 118/118 |
+| AC-028 | A build de PC exporta e roda | `export_presets.cfg` | ✅ **Entregue** — o export release para Windows gera `build/windows/GrimorioVivo.exe` + `.pck`; o binário roda headless **sem erro de script** (exit 0) e o pacote exclui `scripts/test/*`, `scenes/Teste*` e `docs/*` | export release + execução headless do binário |
 
 ---
 
@@ -225,13 +230,31 @@ Esta lista tem **18 AC globais** (AC-001..AC-018) + uma tabela de AC de Fase 2 (
 Todas as suítes foram executadas com o Godot 4.8 do próprio projeto
 (`tools/godot/Godot_v4.8-stable_win64_console.exe`), em modo headless, no worktree do projeto.
 
+> **Atualizado em 2026-12-18** — execução única do runner com as **19 suítes**
+> do projeto. Total: **PASS 2507 | FAIL 0**.
+
 | Suíte | Arquivo | Resultado |
 |-------|---------|-----------|
-| Persistência, integridade e sanidade | `scripts/test/TestePersistencia.gd` | **Testes passaram: 93 / Testes falharam: 0** |
-| Curvas de balanceamento (puras) | `scripts/test/TesteCurvas.gd` | **Testes passaram: 382 / Testes falharam: 0** |
-| Fluxo de saída do jogo | `scripts/test/TestePersistenciaSaida.gd` | **Testes passaram: 9 / Testes falharam: 0** |
-| Sistema adaptativo | `scripts/test/TesteAdaptacao.gd` | **Testes passaram: 177 / Testes falharam: 0** |
-| Integração (Main + HUD + AdaptationManager + Combat + economia) | `scripts/test/TesteIntegracaoAdaptacao.gd` (roda **como cena**) | **Testes passaram: 17 / Testes falharam: 0** |
+| Zonas e tiers do mapa | `scripts/test/TesteZonas.gd` | **1162 / 0** |
+| Curvas de balanceamento (puras) | `scripts/test/TesteCurvas.gd` | **382 / 0** |
+| Sistema adaptativo | `scripts/test/TesteAdaptacao.gd` | **198 / 0** |
+| Persistência v5 (zona + prestígio + painéis + estilo) | `scripts/test/TestePersistenciaV5.gd` | **118 / 0** |
+| Persistência, integridade e sanidade | `scripts/test/TestePersistencia.gd` | **93 / 0** |
+| Eixos de estilo da Onda 2 | `scripts/test/TesteOnda2.gd` | **67 / 0** |
+| Integração da Onda 2 | `scripts/test/TesteIntegracaoOnda2.gd` (roda **como cena**) | **54 / 0** |
+| Missões e sequência | `scripts/test/TesteMissoes.gd` | **53 / 0** |
+| Conquistas | `scripts/test/TesteConquistas.gd` | **47 / 0** |
+| Persistência v3 (legado) | `scripts/test/TestePersistenciaV3.gd` | **49 / 0** |
+| Persistência v4 (legado, congelado) | `scripts/test/TestePersistenciaV4.gd` | **48 / 0** |
+| Evento de bônus 2× | `scripts/test/TesteEventos.gd` | **41 / 0** |
+| Chefe final (3 fases, armadura, alternância de eixo) | `scripts/test/TesteChefe.gd` | **37 / 0** |
+| Prestígio e Almas | `scripts/test/TestePrestige.gd` | **37 / 0** |
+| Integração do prestígio (Main + HUD + painéis) | `scripts/test/TesteIntegracaoPrestige.gd` (roda **como cena**) | **40 / 0** |
+| Integração do chefe final e do mini-boss | `scripts/test/TesteIntegracaoMiniBoss.gd` (roda **como cena**) | **37 / 0** |
+| Integração do sistema adaptativo | `scripts/test/TesteIntegracaoAdaptacao.gd` (roda **como cena**) | **30 / 0** |
+| Performance do loop principal (60 FPS) | `scripts/test/TestePerformance.gd` (roda **como cena**) | **5 / 0** |
+| Fluxo de saída do jogo | `scripts/test/TestePersistenciaSaida.gd` | **9 / 0** |
+| **TOTAL** | **19 suítes** | **2507 / 0** |
 
 ### Comandos
 
@@ -239,17 +262,38 @@ Todas as suítes foram executadas com o Godot 4.8 do próprio projeto
 # Import / refresh do cache de classes globais (obrigatório após criar data/balance_curves.gd)
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . --import
 
-# Suítes
+# Runner com todas as suítes (uma execução, uma linha de resumo por suíte)
+bash "C:/tmp/claude-run/run_tests.sh"
+
+# Suítes unitárias (roda em -s)
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TestePersistencia.gd
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteCurvas.gd
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TestePersistenciaSaida.gd
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteAdaptacao.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TestePrestige.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteMissoes.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteConquistas.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteOnda2.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TestePersistenciaV3.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TestePersistenciaV4.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TestePersistenciaV5.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteZonas.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteChefe.gd
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . -s scripts/test/TesteEventos.gd
 
-# Teste de integração — roda como CENA (ver nota abaixo sobre o modo -s)
+# Testes de integração — rodam como CENA (ver nota abaixo sobre o modo -s)
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . res://scenes/TesteIntegracaoAdaptacao.tscn
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . res://scenes/TesteIntegracaoOnda2.tscn
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . res://scenes/TesteIntegracaoPrestige.tscn
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . res://scenes/TesteIntegracaoMiniBoss.tscn
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . res://scenes/TestePerformance.tscn
 
 # Boot headless do jogo (parse + cena principal)
 tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . --quit-after 120
+
+# Build de PC (AC-028): export release para Windows + execução do binário
+tools/godot/Godot_v4.8-stable_win64_console.exe --headless --path . --export-release "Windows Desktop" build/windows/GrimorioVivo.exe
+./build/windows/GrimorioVivo.exe --headless --quit-after 180
 ```
 
 > **Nota sobre o modo `-s` (limitação do motor, não do jogo):** scripts carregados

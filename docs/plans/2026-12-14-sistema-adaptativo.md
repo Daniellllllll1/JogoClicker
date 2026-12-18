@@ -24,7 +24,7 @@ O inimigo mede em tempo real o estilo de combate do jogador (dano por clique / c
 | `Combat` | `scripts/game/Combat.gd` | Vida do inimigo, aplicação de dano, variante visual ativa, marca de imunidade. |
 | `Main` | `scripts/Main.gd` | Encaminha a telemetria (clique, auto-ataque), reage aos sinais, grava a leitura no save ao fechar. |
 | `HUD` | `scripts/ui/HUD.gd` + `scenes/HUD.tscn` | Olho, 3 anéis de saturação, banner de telegrafo, linha de mira, selo de imunidade, chamada do mini-boss. |
-| `SaveSystem` (autoload) | `scripts/autoload/SaveSystem.gd` | Persiste o estado da leitura (schema v2) e migra saves v1. |
+| `SaveSystem` (autoload) | `scripts/autoload/SaveSystem.gd` | Persiste o estado da leitura (schema **v5** — v1 a v4 são legados) e migra saves v1/v2/v3/v4. |
 
 ### 2.2 Fluxo de dados
 
@@ -44,7 +44,7 @@ AdaptationManager (janela 30 s → proporções → decaimento → olho 0-100 % 
 EnemyVariant (perfil do eixo) ──> EconomyManager.definir_modificadores_punicao(clique, auto, cura, imune_veneno)
               ▼
 HUD (olho, anéis, banner, linha de mira, selo de imunidade, chamada do mini-boss)
-SaveSystem (schema v2) <── Main._notification(WM_CLOSE_REQUEST) ← AdaptationManager.obter_niveis_leitura()/obter_olho()/…
+SaveSystem (schema v5) <── Main._notification(WM_CLOSE_REQUEST) ← AdaptationManager.obter_niveis_leitura()/obter_olho()/…
 ```
 
 ### 2.3 Fonte única de verdade
@@ -125,6 +125,10 @@ func aplicar_estado_salvo(leituras, olho, eixo_alvo, cooldown) -> void
 
 > Cada passo: **um** caminho de arquivo, **um** comando com saída esperada, **um** critério de aceite. Marque a evidência real à medida que executa.
 > **Estado verificado em 2026-12-15:** o schema v2 do save, o `EnemyVariant`, o `AdaptationManager` e o `TesteAdaptacao.gd` já existem no worktree (implementação paralela, não commitada). Os Steps 1–10 foram **revisados contra este plano** e estão verificados — cada um tem sua evidência real registrada no bloco **Evidência**. Os Steps 11 (Onda 2: cura e veneno no gameplay) e 12 (Onda 3: arte final) continuam **pendentes** e sem evidência.
+>
+> **Estado verificado em 2026-12-17 (atualização):** o Step 11 foi **concluído** — a Onda 2 (cura e veneno no gameplay) está implementada e integrada. O schema do save subiu para **v4** (`scripts/core/SaveIntegrity.gd`, `VERSAO_ATUAL := 4`), que preserva os 6 campos da leitura **e** acrescenta `nivel_cura`, `nivel_veneno`, `almas_totais`, `prestigios` e os dois painéis gerenciais (`missoes`, `conquistas`); v1, v2 e v3 são legados verificados com a própria chave. A serialização canônica (`SaveIntegrity.canonicalizar`) resolve o round-trip de `int`→`float` e a ordem de inserção dos dicionários dentro do HMAC. Evidências: `TesteAdaptacao.gd` 198/198, `TestePersistencia.gd` 93/93, `TestePersistenciaV3.gd` 49/49, `TestePersistenciaV4.gd` 48/48, `TesteIntegracaoAdaptacao` 30/30. Os Steps 1–10 abaixo permanecem como **registro histórico** datado de 15/12 (o schema que eles descrevem é o v2); o Step 12 (Onda 3: arte final) continua **pendente**.
+>
+> **Estado verificado em 2026-12-18 (atualização):** o schema do save subiu para **v5** (`scripts/core/SaveIntegrity.gd`, `VERSAO_ATUAL := 5`, `SEMENTE_V5`), que acrescenta o campo `zona` aos 22 campos da v4 e mantém v1–v4 congelados e legíveis. A zona persistida é apenas **validada**: quem manda é o índice do inimigo (`ZoneCurves.zona_do_indice`), para que o save nunca dessincronize do mapa. A Onda 3B (mapa de zonas e chefe final) foi implementada e integrada — ver `docs/plans/2026-12-17-fase-2-conteudo-chefe-zonas.md`. Evidências: 19 suítes, PASS 2507 | FAIL 0, com `TestePersistenciaV5.gd` 118/118 e `TesteZonas.gd` 1162/1162. O Step 12 (Onda 3: arte final) continua **pendente**.
 
 ### Step 1 — Schema de save v2 com o estado da leitura **[FEITO — verificado]**
 
